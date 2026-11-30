@@ -1,0 +1,13 @@
+{
+  "id": "citymap",
+  "title": "City Map",
+  "description": "A system agnostic interactive map: full screen map mode, a legend that switches areas on and off, and boundaries the Gamemaster can draw and reshape vertex by vertex.",
+  "version": "0.1.0",
+  "authors": [{ "name": "roleplayers" }],
+  "esmodules": ["scripts/main.js"],
+  "styles": ["themes/night-city/theme.css", "styles/citymap.css"],
+  "languages": [{ "lang": "en", "name": "English", "path": "languages/en.json" }],
+  "compatibility": { "minimum": "14", "verified": "14" },
+  "url": "https://github.com/roleplayers/citymap",
+  "readme": "https://github.com/roleplayers/citymap/blob/main/README.md"
+}
