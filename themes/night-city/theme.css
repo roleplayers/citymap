@@ -1,0 +1,29 @@
+/* Theme "Night City": tokens and faces only. */
+@font-face { font-family: "CM Orbitron"; src: url("fonts/Orbitron.ttf"); font-weight: 400 900; }
+@font-face { font-family: "CM Tektur"; src: url("fonts/Tektur-Regular.ttf"); }
+@font-face { font-family: "CM Jost"; src: url("fonts/Jost-400.ttf"); font-weight: 400; }
+@font-face { font-family: "CM Jost"; src: url("fonts/Jost-600.ttf"); font-weight: 600; }
+@font-face { font-family: "CM Mono"; src: url("fonts/ShareTechMono-Regular.ttf"); }
+
+#citymap.cm-theme-night-city {
+  --cm-panel-a: rgba(18, 18, 26, 0.92);
+  --cm-panel-2: #181824;
+  --cm-line: #2a2a3a;
+  --cm-text: #c8c8d0;
+  --cm-bright: #ffffff;
+  --cm-dim: #8a8a9c;
+  --cm-signal: #fcee0a;
+  --cm-data: #00f0ff;
+  --cm-danger: #ff2a6d;
+  --cm-on-accent: #0a0a0f;
+  --cm-f-display: "CM Orbitron", sans-serif;
+  --cm-f-head: "CM Tektur", sans-serif;
+  --cm-f-body: "CM Jost", sans-serif;
+  --cm-f-data: "CM Mono", monospace;
+  --cm-chamfer: 14px;
+  --cm-chamfer-s: 8px;
+  --cm-texture:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    linear-gradient(rgba(0, 240, 255, 0.035) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(0, 240, 255, 0.035) 1px, transparent 1px) 0 0 / 40px 40px;
+}
