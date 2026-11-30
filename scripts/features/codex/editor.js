@@ -1,0 +1,75 @@
+/* The editor of an entry: the same for limits and places. */
+
+import { addLink } from "../../core/entry.js";
+import { button, el } from "../../ui/dom.js";
+import { field } from "../../ui/form.js";
+
+export function entryEditor(item, { t, view, shell, commands, documents, newId }) {
+  const ref = { type: item.type, id: item.id };
+  const update = (changes) => shell.run(() => commands.update(ref, changes));
+  const visibility = () => [["all", t("Everyone")], ["gm", t("GmOnlyChoice")]];
+  const select = (value, options, change, props = {}) =>
+    el("select", { ...props, onchange: (e) => change(e.target.value) },
+      options.map(([id, text]) => el("option", { value: id, selected: id === value }, text)));
+  const input = (value, change, props = {}) =>
+    el("input", { value, "data-base": value, ...props, onchange: (e) => change(e.target.value.trim()) });
+
+  const basics = [
+    field(t("Name"), input(item.name, (name) => name && update({ name }), { name: "name", maxLength: 80 })),
+    item.type === "limit"
+      ? field(t("Type"), select(item.layer, view.layers.map((l) => [l.id, l.name]), (layer) => update({ layer }), { name: "layer" }))
+      : null,
+    field(t("Colour"), input(item.color.slice(0, 7), (color) => update({ color }), { name: "color", type: "color" })),
+    field(t("VisibleTo"), select(item.visible, visibility(), (visible) => update({ visible }), { name: "visible" })),
+  ];
+
+  /* free fields */
+  const setField = (i, changes) => update({ fields: item.fields.map((f, j) => (j === i ? { ...f, ...changes } : f)) });
+  const fields = [
+    el("h3", {}, t("Facts")),
+    ...item.fields.map((f, i) => el("div", { class: "cm-pair", "data-field": String(i) },
+      input(f.label, (label) => label && setField(i, { label }), { name: "field-label", "aria-label": t("Label") }),
+      input(f.value, (value) => setField(i, { value }), { name: "field-value", "aria-label": t("Value") }),
+      select(f.visible, visibility(), (visible) => setField(i, { visible }), { name: "field-visible" }),
+      button("✕", () => update({ fields: item.fields.filter((_, j) => j !== i) }), { class: "cm-icon", title: t("Remove") }))),
+    el("div", { class: "cm-actions" }, button(t("AddFact"), () =>
+      update({ fields: [...item.fields, { label: t("Fact"), value: "", visible: "all" }] }), { class: "cm-add-fact" })),
+  ];
+
+  /* links */
+  const setLink = (id, changes) => update({ links: item.links.map((l) => (l.id === id ? { ...l, ...changes } : l)) });
+  const links = [
+    el("h3", {}, t("Links")),
+    ...item.links.map((link) => el("div", { class: "cm-pair", "data-edit-link": link.id },
+      el("em", {}, t(`LinkType.${link.type}`)),
+      input(link.label, (label) => label && setLink(link.id, { label }), { name: "link-label", "aria-label": t("Label") }),
+      select(link.visible, visibility(), (visible) => setLink(link.id, { visible }), { name: "link-visible" }),
+      button("✕", () => update({ links: item.links.filter((l) => l.id !== link.id) }), { class: "cm-icon", title: t("Remove") }),
+      link.type === "Scene"
+        ? field(t("WhoTravels"), select(link.travel ?? "", [["", t("WorldDefault")], ["gm", t("GmOnlyChoice")], ["players", t("Players")]],
+            (travel) => setLink(link.id, { travel: travel || null }), { name: "link-travel" }))
+        : null)),
+    el("p", { class: "cm-drop" }, t("DropHint")),
+    el("div", { class: "cm-actions" }, button(t("AddPicture"), () => documents.pickImage((path) =>
+      update({
+        links: addLink(item.links, {
+          id: newId(), type: "image", path, uuid: null, visible: "all", travel: null,
+          label: decodeURIComponent(path.split("/").pop().replace(/\.\w+$/, "")),
+        }),
+      })), { class: "cm-data" })),
+  ];
+
+  /* heatmap values */
+  const values = item.type === "limit" && view.heatmaps.length
+    ? [
+        el("h3", {}, t("Heatmaps")),
+        ...view.heatmaps.map((h) => field(h.name, el("input", {
+          type: "number", step: "any", name: `heat-${h.id}`, value: item.values[h.id] ?? "", "data-base": String(item.values[h.id] ?? ""),
+          placeholder: `${h.min} – ${h.max}`,
+          onchange: (e) => update({ values: { [h.id]: e.target.value === "" ? null : Number(e.target.value) } }),
+        }))),
+      ]
+    : [];
+
+  return el("div", { class: "cm-editor" }, basics, values, fields, links);
+}

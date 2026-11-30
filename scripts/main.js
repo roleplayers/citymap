@@ -2,11 +2,16 @@
 
 import { createMapSurface } from "./canvas/layer.js";
 import { areasFeature } from "./features/areas/index.js";
+import { codexFeature } from "./features/codex/index.js";
+import { heatmapsFeature } from "./features/heatmaps/index.js";
+import { mineFeature } from "./features/mine/index.js";
+import { placesFeature } from "./features/places/index.js";
 import { createCamera } from "./foundry/camera.js";
 import { createCommands } from "./foundry/commands.js";
+import { createDocuments } from "./foundry/documents.js";
 import { watchMap } from "./foundry/events.js";
 import { isMap, readSnapshot } from "./foundry/repository.js";
-import { autoOpen, ID, readFilters, registerSettings, writeFilters } from "./foundry/settings.js";
+import { autoOpen, ID, readFilters, registerSettings, travelDefault, writeFilters } from "./foundry/settings.js";
 import { createRegistry } from "./registry.js";
 import { createStore } from "./store.js";
 import { createShell } from "./ui/shell.js";
@@ -16,6 +21,7 @@ const t = (key, data) =>
 
 let shell = null;
 let store = null;
+let returnTo = null; // the map this client left by a scene link
 
 const load = () => store.load(readSnapshot(canvas.scene), readFilters(canvas.scene.id));
 
@@ -23,6 +29,13 @@ const load = () => store.load(readSnapshot(canvas.scene), readFilters(canvas.sce
 async function open() {
   if (!shell || !canvas.ready || !canvas.scene) return;
   if (!isMap(canvas.scene)) {
+    // Away from a map reached by a link, M leads back to it.
+    const map = returnTo && game.scenes.get(returnTo);
+    if (map) {
+      returnTo = null;
+      await map.view();
+      return open();
+    }
     if (!game.user.isGM) return ui.notifications.info(t("NotAMap"));
     const confirmed = await foundry.applications.api.DialogV2.confirm({
       window: { title: t("SetUpTitle") },
@@ -68,20 +81,30 @@ Hooks.once("setup", () => {
   const surface = createMapSurface();
   const registry = createRegistry();
   const commands = createCommands();
-  store = createStore({ user: () => game.user });
-  shell = createShell({
-    t,
-    camera,
-    surface,
-    store,
-    registry,
-    user: () => game.user,
-    saveFilters: (filters) => writeFilters(canvas.scene.id, filters),
-  });
-  registry.add(areasFeature({ t, store, shell, camera, surface, commands }));
+  const documents = createDocuments();
+  const user = () => game.user;
+  store = createStore({ user });
+  const saveFilters = (filters) => writeFilters(canvas.scene.id, filters);
+  shell = createShell({ t, camera, surface, store, registry, user, saveFilters });
+  // A choice of this user: shown at once and kept in this browser.
+  const apply = (filters) => {
+    store.setFilters(filters);
+    saveFilters(filters);
+  };
+  const travel = async (link) => {
+    returnTo = canvas.scene.id;
+    shell.close();
+    if (await documents.travel(link.uuid)) ui.notifications.info(t("ReturnHint"));
+  };
+  const parts = { t, store, shell, camera, surface, registry, commands, documents, user, apply, travel, travelDefault };
+
+  // The order decides who answers the pointer first: pins lie above limits.
+  for (const feature of [mineFeature, placesFeature, areasFeature, heatmapsFeature, codexFeature]) {
+    registry.add(feature(parts));
+  }
 
   Hooks.on("canvasReady", () => {
-    if (autoOpen() && isMap(canvas.scene)) open();
+    if (autoOpen() && isMap(canvas.scene) && !shell.state.open) open();
   });
   // The camera of the scene being left must not be restored on the next one.
   Hooks.on("canvasTearDown", () => shell.close({ restore: false }));
