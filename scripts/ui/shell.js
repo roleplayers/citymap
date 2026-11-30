@@ -1,6 +1,7 @@
 /*
- * Map mode: the full screen overlay, the pointer and the keys. Features answer
- * for what is under the pointer; what nobody claims moves the map.
+ * Map mode: the full screen overlay, the pointer, the keys and what is
+ * selected. Features answer for what is under the pointer; what nobody claims
+ * moves the map.
  */
 
 import { createHistory } from "../core/history.js";
@@ -11,10 +12,13 @@ const PAN_KEYS = {
   ArrowLeft: [1, 0], KeyA: [1, 0], ArrowRight: [-1, 0], KeyD: [-1, 0],
   ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1],
 };
+const TYPING = "input, select, textarea, [contenteditable]";
+// A window of Foundry above the map keeps its own keys.
+const WINDOW = ".application, .app";
 
 export function createShell({ t, camera, surface, store, registry, user, saveFilters }) {
   const history = createHistory();
-  const state = { open: false, edit: false };
+  const state = { open: false, edit: false, selection: null };
   let root = null;
   let parts = null;
   let drag = null;
@@ -54,6 +58,28 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     right: parts && !parts.panel.hidden ? parts.panel.offsetWidth : 0,
   });
 
+  /** Show a page of the map: {type, id}, or nothing. */
+  function select(route, options = {}) {
+    state.selection = route;
+    if (!route) panel(null);
+    registry.each("selected", route, options);
+    redraw();
+  }
+
+  async function run(command) {
+    try {
+      const undo = await command();
+      if (typeof undo === "function") history.push(undo);
+      else if (typeof undo?.undo === "function") history.push(undo.undo);
+      return undo ?? true;
+    } catch (error) {
+      console.error("citymap |", error);
+      toast(t("SaveFailed"));
+      store.refresh();
+      return false;
+    }
+  }
+
   async function undo() {
     try {
       if (!(await history.undo())) toast(t("NothingToUndo"));
@@ -75,8 +101,10 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
   const world = (event) => camera.toWorld(event.clientX, event.clientY);
 
   function menu(items, x, y) {
+    // What acts on the very thing under the pointer comes first.
+    const ordered = [...items].sort((a, b) => Number(!!b.first) - Number(!!a.first));
     parts.menu.replaceChildren(
-      ...items.map(({ label, run }) => button(label, () => { parts.menu.hidden = true; run(); })),
+      ...ordered.map(({ label, run: action }) => button(label, () => { parts.menu.hidden = true; action(); })),
     );
     parts.menu.hidden = !items.length;
     parts.menu.style.left = `${Math.min(x, innerWidth - parts.menu.offsetWidth - 8)}px`;
@@ -88,18 +116,15 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
       parts.menu.hidden = parts.results.hidden = true;
       document.activeElement?.blur();
       if (event.button > 1) return;
-      let claim = null;
-      if (event.button === 0) {
-        for (const answer of registry.collect("grab", world(event), event)) claim ??= answer;
-      }
+      const claim = event.button === 0 ? registry.first("grab", world(event), event) : null;
       drag = { x: event.clientX, y: event.clientY, moved: false, claim };
       area.setPointerCapture(event.pointerId);
     });
     area.addEventListener("pointermove", (event) => {
       if (!drag) {
-        const names = registry.collect("hover", world(event), event);
-        parts.where.textContent = names[0]?.name ?? "—";
-        area.classList.toggle("cm-pointing", !!names[0]);
+        const [first] = registry.collect("hover", world(event), event);
+        parts.where.textContent = first?.name ?? "—";
+        area.classList.toggle("cm-pointing", !!first);
         return;
       }
       const [dx, dy] = [event.clientX - drag.x, event.clientY - drag.y];
@@ -118,7 +143,7 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
       drag = null;
       area.classList.remove("cm-dragging");
       if (claim) claim.end?.(world(event), event, moved);
-      else if (!moved && event.button === 0) registry.ask("click", world(event), event);
+      else if (!moved && event.button === 0 && !registry.ask("click", world(event), event)) select(null);
     });
     area.addEventListener("pointercancel", () => {
       drag?.claim?.cancel?.();
@@ -135,26 +160,33 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
       event.preventDefault();
       camera.zoom(event.deltaY < 0 ? 1.18 : 1 / 1.18, event.clientX, event.clientY);
     }, { passive: false });
+    // A document dropped on the map belongs to the module, never to the scene.
+    area.addEventListener("dragover", (event) => event.preventDefault());
+    area.addEventListener("drop", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      registry.ask("drop", world(event), event);
+    });
   }
 
   /* ---- keys ------------------------------------------------------- */
   function key(event) {
-    // A window of Foundry above the map keeps its own keys.
-    if (event.target.closest?.(".application, .app")) return;
-    const typing = event.target.matches?.("input, select, textarea, [contenteditable]");
+    if (event.target.closest?.(WINDOW)) return;
+    const typing = event.target.matches?.(TYPING);
     if (typing && event.key !== "Escape") return;
     const command = event.ctrlKey || event.metaKey;
     if (command && event.code !== "KeyZ") return;
-    if (event.altKey) return;
     // While the map is open, no key reaches the scene underneath.
     event.stopImmediatePropagation();
     event.preventDefault();
     if (typing) return event.target.blur();
     if (command) return undo();
     if (registry.ask("key", event)) return;
+    if (event.altKey) return;
     if (event.code === "Escape") {
       if (!parts.menu.hidden || !parts.results.hidden) parts.menu.hidden = parts.results.hidden = true;
-      else if (!registry.ask("back")) close();
+      else if (state.selection || !parts.panel.hidden) select(null);
+      else close();
       return;
     }
     const direction = PAN_KEYS[event.code];
@@ -166,11 +198,9 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     else if (["Equal", "NumpadAdd"].includes(event.code)) camera.zoom(1.3);
     else if (["Minus", "NumpadSubtract"].includes(event.code)) camera.zoom(1 / 1.3);
   }
-  // Releases and repeats of handled keys must not reach the scene either.
+  // Releases of handled keys must not reach the scene either.
   const swallow = (event) => {
-    if (!event.target.matches?.("input, select, textarea") && !event.target.closest?.(".application, .app")) {
-      event.stopImmediatePropagation();
-    }
+    if (!event.target.matches?.(TYPING) && !event.target.closest?.(WINDOW)) event.stopImmediatePropagation();
   };
 
   const fit = () => camera.frame(camera.sceneBox(), free(), 4);
@@ -194,7 +224,7 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
 
   /* ---- open and close --------------------------------------------- */
   function build() {
-    const legend = createLegend({ t, store, saveFilters, extra: () => (state.edit ? registry.collect("legend") : []) });
+    const legend = createLegend({ t, sections: () => registry.collect("legend", store.view) });
     const edit = button(t("EditMap"), () => setEdit(!state.edit), { class: "cm-danger cm-edit" });
     edit.hidden = !canEdit();
     parts = {
@@ -210,17 +240,20 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
       menu: el("div", { class: "cm-panel cm-menu", hidden: true }),
       toast: el("div", { class: "cm-panel cm-toast", hidden: true, role: "status" }),
       where: el("div", { class: "cm-panel cm-where" }, "—"),
+      markers: el("div", { class: "cm-markers" }),
     };
     const area = el("div", { class: "cm-surface" });
     pointer(area);
     root = el("div", { id: "citymap", class: "cm-theme-night-city" },
       area,
+      parts.markers,
       el("header", { class: "cm-panel cm-top" },
         el("div", { class: "cm-title" }, el("b", {}, store.snapshot.name), el("small", {}, t("Title"))),
         parts.search,
         el("div", { class: "cm-tools" },
+          button(t("Atlas"), () => select({ type: "atlas", id: "" }, { frame: false }), { class: "cm-data cm-atlas" }),
           edit,
-          button(t("Chat"), () => document.body.classList.toggle("citymap-chat")),
+          button(t("Sidebar"), () => document.body.classList.toggle("citymap-sidebar"), { class: "cm-sidebar" }),
           button("✕", () => close(), { title: t("Close") }))),
       parts.results,
       legend.root,
@@ -231,7 +264,7 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
       el("div", { class: "cm-panel cm-zoom" },
         button("−", () => camera.zoom(0.7), { title: t("ZoomOut") }),
         button("+", () => camera.zoom(1.4), { title: t("ZoomIn") }),
-        button(t("Fit"), fit)),
+        button(t("Fit"), fit, { class: "cm-fit" })),
       parts.toast,
       el("div", { class: "cm-frame" }),
     );
@@ -246,7 +279,8 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     window.addEventListener("keyup", swallow, true);
     state.open = true;
     camera.remember();
-    parts.legend.render(store.view);
+    surface.hideSceneNotes(true);
+    parts.legend.render();
     registry.each("opened");
     redraw();
   }
@@ -255,21 +289,23 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     if (!state.open) return;
     state.open = false;
     state.edit = false;
+    state.selection = null;
     window.removeEventListener("keydown", key, true);
     window.removeEventListener("keyup", swallow, true);
     registry.each("closed");
     history.clear();
+    surface.hideSceneNotes(false);
     surface.destroy();
     root.remove();
     root = parts = drag = null;
-    document.body.classList.remove("citymap-open", "citymap-chat");
+    document.body.classList.remove("citymap-open", "citymap-sidebar");
     if (restore) camera.restore();
   }
 
   store.subscribe((view) => {
     if (!state.open) return;
     if (!view) return close();
-    parts.legend.render(view);
+    parts.legend.render();
     registry.each("changed", view);
     redraw();
   });
@@ -283,9 +319,13 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     toast,
     panel,
     free,
+    select,
+    run,
     canEdit,
     setEdit,
     toggle: () => (state.open ? close() : open()),
     cursor: (name) => root?.setAttribute("data-cursor", name ?? ""),
+    /** The layer for markers kept at the edge of the screen. */
+    markers: () => parts?.markers,
   };
 }

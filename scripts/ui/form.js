@@ -1,0 +1,50 @@
+/* A small form for the side panel. */
+
+import { button, el } from "./dom.js";
+
+function control({ name, type = "text", value = "", options, suggestions, ...rest }) {
+  if (options) {
+    return el("select", { name }, options.map(([id, text]) => el("option", { value: id, selected: id === value }, text)));
+  }
+  if (type === "checkbox") return el("input", { name, type, checked: !!value });
+  const input = el("input", { name, type, value, ...rest });
+  if (!suggestions) return input;
+  const list = `cm-list-${name}`;
+  input.setAttribute("list", list);
+  return el("div", {}, input, el("datalist", { id: list }, suggestions.map((s) => el("option", { value: s }))));
+}
+
+export const field = (label, input) => el("label", { class: "cm-field" }, el("span", {}, label), input);
+
+export function heading(kicker, title) {
+  return el("header", {},
+    el("span", { class: "cm-kicker" }, kicker),
+    el("h2", {}, title),
+    el("div", { class: "cm-hazard" }));
+}
+
+/**
+ * @param {{kicker, title, fields: object[], save, cancel, remove?, labels}} spec
+ *   save receives the values by field name
+ */
+export function form({ kicker, title, fields, save, cancel, remove, labels }) {
+  const submit = (event) => {
+    event.preventDefault();
+    const values = {};
+    for (const spec of fields) {
+      const node = root.querySelector(`[name="${spec.name}"]`);
+      if (spec.type === "checkbox") values[spec.name] = node.checked;
+      else if (spec.type === "number") values[spec.name] = Number(node.value);
+      else values[spec.name] = node.value.trim();
+    }
+    save(values);
+  };
+  const root = el("form", { class: "cm-form", onsubmit: submit },
+    button("✕", cancel, { class: "cm-close", title: labels.close }),
+    heading(kicker, title),
+    fields.map((spec) => field(spec.label, control(spec))),
+    el("div", { class: "cm-actions" },
+      el("button", { type: "submit", class: "cm-btn cm-primary" }, labels.save),
+      remove ? button(labels.remove, remove, { class: "cm-harm" }) : null));
+  return root;
+}
