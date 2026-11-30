@@ -1,34 +1,60 @@
-/* The map definition kept on a scene: schema, defaults and versions. */
+/*
+ * The map definition kept on a scene: its limit types, its heatmaps, versions.
+ * A limit type is a layer of kind "areas".
+ */
 
 export const VERSION = 1;
 
-const defaultLayers = () => [
-  { id: "districts", name: "Districts", kind: "areas", color: "#35d07f" },
+export const defaultLayers = () => [
+  { id: "limits", name: "Limits", kind: "areas", color: "#35d07f" },
 ];
 
 export const createDefinition = () => ({
   version: VERSION,
   scale: null,
   layers: defaultLayers(),
+  heatmaps: [],
 });
 
 // One step per version: MIGRATIONS[n] turns version n into n + 1.
 const MIGRATIONS = {};
 
 const isColor = (value) => /^#[0-9a-f]{6}$/i.test(value ?? "");
+const colorOr = (value, fallback) => (isColor(value) ? value : fallback);
+const visibility = (value) => (value === "gm" ? "gm" : "all");
 
-function normalizeLayer(layer) {
+const normalizeLayer = (layer) => ({
+  ...layer,
+  id: layer.id,
+  name: String(layer.name || layer.id),
+  kind: layer.kind || "areas",
+  color: colorOr(layer.color, "#00f0ff"),
+  visible: visibility(layer.visible),
+  // False for maps with printed names: ours then show on hover and selection.
+  labels: layer.labels !== false,
+});
+
+function normalizeHeatmap(heatmap) {
+  const min = Number.isFinite(Number(heatmap.min)) ? Number(heatmap.min) : 0;
+  let max = Number.isFinite(Number(heatmap.max)) ? Number(heatmap.max) : 10;
+  if (max <= min) max = min + 1;
   return {
-    ...layer,
-    id: layer.id,
-    name: String(layer.name || layer.id),
-    kind: layer.kind || "areas",
-    color: isColor(layer.color) ? layer.color : "#00f0ff",
-    visible: layer.visible === "gm" ? "gm" : "all",
-    // False for maps with printed names: ours then show on hover and selection.
-    labels: layer.labels !== false,
+    ...heatmap,
+    id: heatmap.id,
+    name: String(heatmap.name || heatmap.id),
+    min,
+    max,
+    from: colorOr(heatmap.from, "#2aa7d8"),
+    to: colorOr(heatmap.to, "#ff2a6d"),
+    // A heatmap is the Gamemaster's until shared.
+    visible: heatmap.visible === "all" ? "all" : "gm",
   };
 }
+
+const unique = (list) => {
+  const seen = new Set();
+  return list.filter((item) => item?.id && !seen.has(item.id) && seen.add(item.id));
+};
 
 /**
  * Read a stored definition.
@@ -45,12 +71,10 @@ export function readDefinition(stored) {
     data = MIGRATIONS[version](data);
     version += 1;
   }
-  const seen = new Set();
-  const layers = (Array.isArray(data.layers) ? data.layers : defaultLayers())
-    .filter((l) => l?.id && !seen.has(l.id) && seen.add(l.id))
-    .map(normalizeLayer);
+  const layers = unique(Array.isArray(data.layers) ? data.layers : defaultLayers()).map(normalizeLayer);
+  const heatmaps = unique(Array.isArray(data.heatmaps) ? data.heatmaps : []).map(normalizeHeatmap);
   return {
-    definition: { ...data, version, scale: data.scale ?? null, layers },
+    definition: { ...data, version, scale: data.scale ?? null, layers, heatmaps },
     readOnly,
   };
 }
@@ -63,16 +87,33 @@ export const slug = (name) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-/** A new area layer, with an id no other layer has. */
-export function addLayer(definition, name, color) {
-  const base = slug(name) || "layer";
+function freeId(list, name, fallback) {
+  const base = slug(name) || fallback;
   let id = base;
-  for (let n = 2; definition.layers.some((l) => l.id === id); n += 1) {
-    id = `${base}-${n}`;
-  }
-  const layer = normalizeLayer({ id, name, color, kind: "areas" });
+  for (let n = 2; list.some((item) => item.id === id); n += 1) id = `${base}-${n}`;
+  return id;
+}
+
+const KINDS = {
+  layers: (definition, data) => normalizeLayer({ ...data, kind: "areas", id: freeId(definition.layers, data.name, "type") }),
+  heatmaps: (definition, data) => normalizeHeatmap({ ...data, id: freeId(definition.heatmaps, data.name, "heatmap") }),
+};
+
+/** A definition with a new limit type or heatmap, and the item made. */
+export function addItem(definition, list, data) {
+  const item = KINDS[list](definition, data);
+  return { definition: { ...definition, [list]: [...definition[list], item] }, item };
+}
+
+export function updateItem(definition, list, id, changes) {
+  const normalize = list === "layers" ? normalizeLayer : normalizeHeatmap;
   return {
-    definition: { ...definition, layers: [...definition.layers, layer] },
-    layer,
+    ...definition,
+    [list]: definition[list].map((item) => (item.id === id ? normalize({ ...item, ...changes, id }) : item)),
   };
 }
+
+export const removeItem = (definition, list, id) => ({
+  ...definition,
+  [list]: definition[list].filter((item) => item.id !== id),
+});
