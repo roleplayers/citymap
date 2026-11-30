@@ -1,7 +1,8 @@
-/* Areas on the map surface, and the handles of the one being edited. */
+/* Limits on the map surface, coloured by type or by the heatmap in use. */
 
-import { midpoint, vertex, count } from "../../core/geometry/polygon.js";
+import { count, midpoint, vertex } from "../../core/geometry/polygon.js";
 import { labelPoint, outline } from "../../core/geometry/shapes.js";
+import { heatColor, heatValue } from "../../core/heat.js";
 
 const hex = (color) => Number.parseInt(color.slice(1, 7), 16);
 const SIGNAL = 0xfcee0a;
@@ -28,21 +29,27 @@ function fill(g, shapes, color, alpha) {
   if (open) g.endFill();
 }
 
-export function drawAreas(surface, areas, { hover, selected, edit, vertexIndex, gmTag }) {
-  const g = surface.graphics("areas");
-  const labels = surface.labels("area-names");
+export function drawAreas(surface, areas, { heat, hover, selected, edit, vertexIndex, gmTag }) {
+  const g = surface.graphics("areas", 0);
+  const labels = surface.labels("area-names", 5);
   const px = surface.pixels;
   for (const area of areas) {
     const isSelected = area.id === selected?.id;
     const isHover = area.id === hover;
     const shapes = isSelected ? selected.shapes : area.shapes;
-    const color = hex(area.color);
+    const value = heat ? heatValue(area, heat.id) : null;
+    const color = hex(value === null ? area.color : heatColor(heat, value));
     const strong = isSelected || isHover;
-    g.lineStyle(px(strong ? 4 : 2), isSelected ? SIGNAL : color, strong ? 1 : area.opacity);
-    fill(g, shapes, color, (strong ? 0.28 : 0.14) * area.opacity);
+    // Under a heatmap, a limit without a value steps back.
+    const base = !heat ? 0.14 : value === null ? 0.04 : 0.6;
+    g.lineStyle(px(strong ? 4 : 2), isSelected ? SIGNAL : color, strong ? 1 : area.opacity * (heat && value === null ? 0.4 : 1));
+    fill(g, shapes, color, Math.min(0.75, base + (strong ? 0.12 : 0)) * area.opacity);
     const at = labelPoint(shapes);
-    if (at && (strong || (area.labels !== false && canvas.stage.scale.x > 0.12))) {
-      surface.label(labels, `${area.name.toUpperCase()}${area.visible === "gm" ? ` ${gmTag}` : ""}`, at.x, at.y, {
+    const zoomed = canvas.stage.scale.x > 0.12;
+    const named = strong || (area.labels !== false && zoomed);
+    if (at && (named || (value !== null && zoomed))) {
+      const name = named ? `${area.name.toUpperCase()}${area.visible === "gm" ? ` ${gmTag}` : ""}` : "";
+      surface.label(labels, [name, value === null ? "" : String(value)].filter(Boolean).join("  "), at.x, at.y, {
         size: 13,
         color: isSelected ? "#fcee0a" : "#ffffff",
         font: "CM Tektur",
@@ -51,7 +58,7 @@ export function drawAreas(surface, areas, { hover, selected, edit, vertexIndex, 
   }
   g.lineStyle(0);
 
-  const handles = surface.graphics("area-handles");
+  const handles = surface.graphics("area-handles", 40);
   if (!edit || !selected) return;
   selected.shapes.forEach((shape, s) => {
     if (shape.type !== "polygon") return;
@@ -76,7 +83,7 @@ export function drawAreas(surface, areas, { hover, selected, edit, vertexIndex, 
 
 /** The outline being drawn: corners placed so far and the edge to the pointer. */
 export function drawSketch(surface, sketch) {
-  const g = surface.graphics("area-sketch");
+  const g = surface.graphics("area-sketch", 45);
   if (!sketch) return;
   const px = surface.pixels;
   const points = sketch.cursor ? [...sketch.points, sketch.cursor.x, sketch.cursor.y] : sketch.points;
