@@ -1,22 +1,50 @@
 /* Reads documents and flags into plain objects. Nothing here writes. */
 
 import { readDefinition } from "../core/definition.js";
+import { normalizeEntry } from "../core/entry.js";
+import { normalizeMine } from "../core/mine.js";
 import { ID } from "./settings.js";
 
 export const isMap = (scene) => !!scene?.getFlag(ID, "definition");
+
+const visibility = (flags) => (flags.visible === "gm" ? "gm" : "all");
 
 export function readArea(region) {
   const flags = region.flags?.[ID];
   if (!flags?.layer) return null;
   return {
     id: region.id,
+    type: "limit",
     name: region.name,
     color: region.color?.css ?? String(region.color),
     layer: flags.layer,
-    visible: flags.visible === "gm" ? "gm" : "all",
+    visible: visibility(flags),
     shapes: region.toObject().shapes,
+    ...normalizeEntry(flags),
   };
 }
+
+export function readPlace(note) {
+  const flags = note.flags?.[ID];
+  if (!flags?.pin) return null;
+  return {
+    id: note.id,
+    type: "place",
+    name: note.text || note.entry?.name || "Place",
+    x: note.x,
+    y: note.y,
+    color: /^#[0-9a-f]{6}$/i.test(flags.color) ? flags.color : "#00f0ff",
+    visible: visibility(flags),
+    ...normalizeEntry(flags),
+  };
+}
+
+const readOwners = (sceneId) =>
+  game.users.contents.map((user) => ({
+    id: user.id,
+    name: user.name,
+    mine: normalizeMine(user.flags?.[ID]?.maps?.[sceneId]),
+  }));
 
 /** Everything the module knows about a scene, or null if it is not a map. */
 export function readSnapshot(scene) {
@@ -27,5 +55,7 @@ export function readSnapshot(scene) {
     name: scene.navName || scene.name,
     ...read,
     areas: scene.regions.contents.map(readArea).filter(Boolean),
+    places: scene.notes.contents.map(readPlace).filter(Boolean),
+    owners: readOwners(scene.id),
   };
 }

@@ -12,6 +12,15 @@ export function registerSettings() {
     type: Object,
     default: {},
   });
+  game.settings.register(ID, "travelDefault", {
+    name: "CITYMAP.Settings.Travel",
+    hint: "CITYMAP.Settings.TravelHint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: { gm: "CITYMAP.GmOnlyChoice", players: "CITYMAP.Players" },
+    default: "gm",
+  });
   game.settings.register(ID, "autoOpen", {
     name: "CITYMAP.Settings.AutoOpen",
     hint: "CITYMAP.Settings.AutoOpenHint",
@@ -35,3 +44,4 @@ export function writeFilters(sceneId, filters) {
 }
 
 export const autoOpen = () => game.settings.get(ID, "autoOpen");
+export const travelDefault = () => game.settings.get(ID, "travelDefault");

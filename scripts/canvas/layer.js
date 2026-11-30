@@ -1,6 +1,7 @@
 /*
  * The drawing surface of map mode: one PIXI container above the scene, with a
- * child for each feature. Sizes given in screen pixels stay constant at any zoom.
+ * child per feature, stacked by order. Sizes given in screen pixels stay
+ * constant at any zoom.
  */
 
 export function createMapSurface() {
@@ -13,28 +14,33 @@ export function createMapSurface() {
     root = canvas.interface.addChild(new PIXI.Container());
     root.name = "citymap";
     root.eventMode = "none";
+    root.sortableChildren = true;
     root.zIndex = 10000;
+  };
+  const part = (name, order, Kind) => {
+    attach();
+    if (!parts.has(name)) {
+      const child = root.addChild(new Kind());
+      child.zIndex = order;
+      parts.set(name, child);
+    }
+    return parts.get(name);
   };
 
   return {
-    /** An emptied graphics object of a feature, drawn in the order first asked. */
-    graphics(name) {
-      attach();
-      if (!parts.has(name)) parts.set(name, root.addChild(new PIXI.Graphics()));
-      const graphics = parts.get(name);
+    /** An emptied graphics object. */
+    graphics(name, order = 0) {
+      const graphics = part(name, order, PIXI.Graphics);
       graphics.clear();
       return graphics;
     },
-    /** A container of text labels, emptied. */
-    labels(name) {
-      attach();
-      if (!parts.has(name)) parts.set(name, root.addChild(new PIXI.Container()));
-      const container = parts.get(name);
+    /** An emptied container of text labels. */
+    labels(name, order = 0) {
+      const container = part(name, order, PIXI.Container);
       for (const child of container.removeChildren()) child.destroy();
       return container;
     },
     label(container, text, x, y, { size = 14, color = "#ffffff", font = "sans-serif" } = {}) {
-      const scale = canvas.stage.scale.x;
       const node = new PIXI.Text(text, {
         fontFamily: font,
         fontSize: size * 2,
@@ -45,10 +51,14 @@ export function createMapSurface() {
       });
       node.anchor.set(0.5);
       node.position.set(x, y);
-      node.scale.set(0.5 / scale);
+      node.scale.set(0.5 / canvas.stage.scale.x);
       container.addChild(node);
     },
     pixels: (n) => n / canvas.stage.scale.x,
+    /** The scene's own pins step aside while the module draws them. */
+    hideSceneNotes(hidden) {
+      if (canvas.notes) canvas.notes.visible = !hidden;
+    },
     destroy() {
       if (root && !root.destroyed) root.destroy({ children: true });
       root = null;
