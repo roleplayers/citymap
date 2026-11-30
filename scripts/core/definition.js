@@ -25,6 +25,8 @@ function normalizeLayer(layer) {
     kind: layer.kind || "areas",
     color: isColor(layer.color) ? layer.color : "#00f0ff",
     visible: layer.visible === "gm" ? "gm" : "all",
+    // False for maps with printed names: ours then show on hover and selection.
+    labels: layer.labels !== false,
   };
 }
 

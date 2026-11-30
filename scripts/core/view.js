@@ -28,7 +28,10 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
   const byId = new Map(layers.map((layer) => [layer.id, layer]));
   const areas = permitted
     .filter((area) => byId.get(area.layer)?.on)
-    .map((area) => ({ ...area, opacity: byId.get(area.layer).opacity }));
+    .map((area) => {
+      const { opacity, labels } = byId.get(area.layer);
+      return { ...area, opacity, labels };
+    });
   return { layers, areas };
 }
 
