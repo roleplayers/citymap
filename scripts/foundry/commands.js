@@ -79,24 +79,24 @@ export function createCommands() {
     setShapes: (id, shapes) => change({ type: "limit", id }, { shapes }),
 
     /* ---- places ------------------------------------------------- */
-    async createPlace({ name, x, y, color = "#00f0ff", visible = "gm" }) {
+    async createPlace({ name, x, y, color = "#00f0ff", visible = "gm", influence = null }) {
       const [created] = await scene().createEmbeddedDocuments("Note", [{
         x: Math.round(x),
         y: Math.round(y),
         text: name,
         texture: { src: PIN_ICON },
-        flags: { [ID]: { pin: true, color, visible } },
+        flags: { [ID]: { pin: true, color, visible, ...(influence ? { influence } : {}) } },
       }]);
       return { id: created.id, undo: () => target({ type: "place", id: created.id }).delete() };
     },
     movePlace: (id, x, y) => change({ type: "place", id }, { x: Math.round(x), y: Math.round(y) }),
 
     /* ---- both --------------------------------------------------- */
-    async update(ref, { name, color, layer, visible, fields, links, values }) {
+    async update(ref, { name, color, layer, visible, fields, links, values, influence }) {
       const update = {};
       if (name !== undefined) update[ref.type === "limit" ? "name" : "text"] = name;
       if (color !== undefined) update[ref.type === "limit" ? "color" : `flags.${ID}.color`] = color;
-      for (const [key, value] of Object.entries({ layer, visible, fields, links })) {
+      for (const [key, value] of Object.entries({ layer, visible, fields, links, influence })) {
         if (value !== undefined) update[`flags.${ID}.${key}`] = value;
       }
       for (const [key, value] of Object.entries(values ?? {})) update[`flags.${ID}.values.${key}`] = value;

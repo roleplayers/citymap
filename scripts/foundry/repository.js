@@ -1,9 +1,9 @@
 /* Reads documents and flags into plain objects. Nothing here writes. */
 
 import { readDefinition } from "../core/definition.js";
-import { normalizeEntry } from "../core/entry.js";
+import { normalizeEntry, normalizeInfluence } from "../core/entry.js";
 import { normalizeMine } from "../core/mine.js";
-import { ID } from "./settings.js";
+import { ID, influenceDefaults } from "./settings.js";
 
 export const isMap = (scene) => !!scene?.getFlag(ID, "definition");
 
@@ -35,6 +35,7 @@ export function readPlace(note) {
     y: note.y,
     color: /^#[0-9a-f]{6}$/i.test(flags.color) ? flags.color : "#00f0ff",
     visible: visibility(flags),
+    influence: normalizeInfluence(flags.influence),
     ...normalizeEntry(flags),
   };
 }
@@ -57,5 +58,6 @@ export function readSnapshot(scene) {
     areas: scene.regions.contents.map(readArea).filter(Boolean),
     places: scene.notes.contents.map(readPlace).filter(Boolean),
     owners: readOwners(scene.id),
+    defaults: influenceDefaults(),
   };
 }
