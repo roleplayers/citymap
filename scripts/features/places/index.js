@@ -10,6 +10,12 @@ const CLUSTER = 46;
 const NEAR = 0.45; // from this zoom on, every pin stands alone
 const hex = (color) => Number.parseInt(color.slice(1, 7), 16);
 
+// Influence pins belong to their zone, not to the places.
+function plain(view) {
+  const seeds = new Set(view.zones.flatMap((zone) => zone.seeds.map((seed) => seed.id)));
+  return view.all.places.filter((place) => !seeds.has(place.id));
+}
+
 export function placesFeature({ t, store, shell, camera, surface, commands, apply }) {
   let hover = null;
   let selected = null;
@@ -138,13 +144,14 @@ export function placesFeature({ t, store, shell, camera, surface, commands, appl
     menu: (world) => (shell.state.edit ? [{ label: t("NewPlaceHere"), run: () => create(at(world)) }] : []),
 
     legend(view) {
+      const { length } = plain(view);
       return {
         order: 30,
         title: t("Places"),
         nodes: [el("div", { class: "cm-layer" }, legendRow({
           name: t("Places"),
           color: "#00f0ff",
-          count: view.all.places.length,
+          count: length,
           on: view.filters.places !== false,
           data: { "data-places": "true" },
           onclick: () => apply({ ...store.filters, places: store.filters.places === false }),
@@ -152,7 +159,7 @@ export function placesFeature({ t, store, shell, camera, surface, commands, appl
       };
     },
     search(text) {
-      return searchByName(store.view.all.places, text, 10).map((place) => ({
+      return searchByName(plain(store.view), text, 10).map((place) => ({
         name: place.name,
         meta: t("Place"),
         run: () => choose(place.id),
