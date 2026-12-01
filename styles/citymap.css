@@ -115,7 +115,12 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 #citymap .cm-form input[type="checkbox"] { width: 18px; height: 18px; justify-self: start; }
 #citymap .cm-side:has(.cm-reader) { width: min(460px, calc(100vw - 340px)); height: calc(100% - 132px); overflow: hidden; padding: 0; }
 #citymap .cm-reader { display: flex; flex-direction: column; height: 100%; font-size: 14px; }
-#citymap .cm-bar { display: flex; align-items: center; gap: 2px; padding: 6px 20px 6px 10px; border-bottom: 1px solid var(--cm-line); }
+#citymap .cm-bar { display: flex; flex-direction: column; gap: 4px; padding: 8px 14px 6px 10px; border-bottom: 1px solid var(--cm-line); }
+#citymap .cm-steps { display: flex; gap: 6px; align-items: center; }
+#citymap .cm-steps .cm-close-reader { margin-left: auto; }
+#citymap button.cm-btn.cm-step { padding: 4px 14px; color: var(--cm-data); box-shadow: inset 0 0 0 1px var(--cm-data); }
+#citymap button.cm-btn.cm-step:hover { background: var(--cm-data); color: var(--cm-on-accent); }
+#citymap button.cm-btn.cm-step:disabled { background: none; color: var(--cm-dim); box-shadow: inset 0 0 0 1px var(--cm-line); cursor: default; }
 #citymap .cm-bar ol { flex: 1; display: flex; min-width: 0; margin: 0; padding: 0; list-style: none; font: 12px var(--cm-f-data); }
 #citymap .cm-bar li { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #citymap .cm-bar li + li::before { content: "›"; color: var(--cm-dim); padding: 0 4px; }
@@ -160,6 +165,22 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 #citymap .cm-values .cm-pair > * { width: 100%; }
 #citymap .cm-values > select { display: block; width: calc(100% - 32px); margin: 4px 16px; }
 #citymap .cm-drop { margin: 6px 16px; padding: 10px; border: 1px dashed var(--cm-data); color: var(--cm-dim); }
+
+/* ---- solo ----------------------------------------------------------- */
+/* A soloed switch is red where the others are yellow. */
+#citymap .cm-layer button.cm-row.cm-solo { border-left-color: var(--cm-danger); background: var(--cm-panel-2); }
+#citymap .cm-row.cm-solo s { border-color: var(--cm-danger); box-shadow: 0 0 8px var(--cm-danger); }
+#citymap .cm-row.cm-solo s::after { background: var(--cm-danger); }
+
+/* ---- everything of a type ------------------------------------------- */
+#citymap fieldset.cm-members { margin: 8px 0 0; padding: 0; border: 0; min-width: 0; }
+#citymap .cm-members legend { padding: 0 16px; font: 400 12px var(--cm-f-head); letter-spacing: 2px; text-transform: uppercase; color: var(--cm-data); }
+#citymap .cm-member-bulk { display: grid; gap: 6px; padding: 0 16px 8px; justify-items: start; }
+#citymap .cm-member-bulk input, #citymap .cm-member-bulk .cm-audience { width: 100%; }
+#citymap .cm-member-bulk input[type="search"] { height: 30px; margin: 0; padding: 3px 8px; background: var(--cm-panel-2); color: var(--cm-bright); border: 1px solid var(--cm-line); border-radius: 0; font: 13px var(--cm-f-data); }
+#citymap .cm-member-list { max-height: 320px; overflow: auto; border-top: 1px solid var(--cm-line); border-bottom: 1px solid var(--cm-line); }
+#citymap .cm-member { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: start; padding: 3px 10px 3px 16px; }
+#citymap .cm-member > span { line-height: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- shading and statistics ---------------------------------------- */
 #citymap .cm-ways { padding: 0 14px 8px 44px; }

@@ -58,16 +58,47 @@ export function createPages(context) {
   const toItem = (other, meta = "") => item({ type: other.type, id: other.id }, other.name, meta, other.color);
   const byName = (items) => [...items].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
-  function description(target, view, editing) {
+  // The page of the map that a journal link leads to, if it leads to one. A
+  // link to a whole journal leads to the first limit described in it.
+  function routeOf(uuid, view) {
+    const items = [...view.all.areas, ...view.all.routes, ...plain(view.all.places)];
+    const found = items.find((i) => i.page === uuid)
+      ?? (/^JournalEntry\.[^.]+$/.test(uuid) ? items.find((i) => i.page?.startsWith(`${uuid}.`)) : null);
+    return found ? { type: found.type, id: found.id } : null;
+  }
+
+  // `above` are the pictures the page shows of itself, not to be repeated.
+  function description(target, view, editing, above = []) {
     const box = el("div", { class: "cm-prose" });
     const holder = el("div", { class: "cm-description" }, box);
+    // Ahead of Foundry's own handling, a link to a page of the map stays in the
+    // reader, and so in its history.
+    box.addEventListener("click", (event) => {
+      const link = event.target.closest("a.content-link");
+      const route = link && routeOf(link.dataset.uuid ?? "", view);
+      if (route) {
+        event.preventDefault();
+        event.stopPropagation();
+        return go(route);
+      }
+      if (event.target.matches("img") && !link) context.enlarge(event.target.getAttribute("src"));
+    }, true);
     if (target.page) {
       documents.description(target.page).then((page) => {
         if (!page) return;
         box.innerHTML = page.html;
+        const shown = new Set(above.map((path) => decodeURI(path)));
+        for (const image of box.querySelectorAll("img")) {
+          if (!shown.has(decodeURI(image.getAttribute("src") ?? ""))) continue;
+          const holder = image.parentElement;
+          image.remove();
+          // A paragraph that held only the picture goes with it.
+          if (holder !== box && !holder.textContent.trim() && !holder.children.length) holder.remove();
+        }
         linkNames(box, view, target.id, go);
+        context.filled();
       });
-    }
+    } else context.filled();
     if (editing) {
       holder.append(el("div", { class: "cm-actions" },
         button(target.page ? t("EditDescription") : t("WriteDescription"), () => context.describe(target), { class: "cm-data cm-describe" })));
@@ -178,8 +209,9 @@ export function createPages(context) {
         values,
         facts(entry),
         target.type === "limit" ? statistics(target, view) : null,
-        description(target, view, false),
-        linkSections(entry.links, context),
+        description(target, view, false, entry.links.filter((l) => l.type === "image").map((l) => l.path)),
+        // The picture at the head of the page is not listed again below.
+        linkSections(entry.links.filter((l) => l !== hero), context),
         section(t("PlacesHere"), inside.map((p) => toItem(p))),
         section(t("PartOf"), here.map((a) => toItem(a, typeName(view.layers, a)))),
         section(t("Crosses"), route ? limitsCrossed(view.all.areas, route).map((a) => toItem(a, typeName(view.layers, a))) : []),

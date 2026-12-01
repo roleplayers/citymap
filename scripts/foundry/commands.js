@@ -87,6 +87,40 @@ async function folder() {
   );
 }
 
+/*
+ * Make the pages of many limits, routes or places follow their visibility, each
+ * journal written once.
+ */
+async function followAll(pairs) {
+  const pages = new Map(); // journal -> page updates
+  for (const { document, visible } of pairs) {
+    const uuid = document.flags[ID]?.page;
+    const page = uuid ? await fromUuid(uuid) : null;
+    if (!page) continue;
+    if (page.parent?.flags?.[ID]?.owned) await followVisibility(document, visible);
+    else if (document.flags[ID]?.follows) {
+      const kept = Object.fromEntries(Object.entries(page.ownership).filter(([id]) => game.users.get(id)?.isGM));
+      if (!pages.has(page.parent)) pages.set(page.parent, []);
+      pages.get(page.parent).push({ _id: page.id, ownership: { ...kept, ...ownership(visible) } });
+    }
+  }
+  for (const [entry, updates] of pages) {
+    await entry.updateEmbeddedDocuments("JournalEntryPage", updates, { diff: false, recursive: false });
+  }
+}
+
+/** Write the visibility of several of one kind, in as few writes as there are. */
+async function writeVisibility(type, list) {
+  const path = `flags.${ID}`;
+  if (type === "route") {
+    await scene().update(Object.fromEntries(list.map(({ id, visible }) => [`${path}.routes.${id}.visible`, visible])));
+  } else {
+    await scene().updateEmbeddedDocuments(type === "limit" ? "Region" : "Note",
+      list.map(({ id, visible }) => ({ _id: id, [`${path}.visible`]: visible })));
+  }
+  await followAll(list.map(({ id, visible }) => ({ document: target({ type, id }), visible })));
+}
+
 /* Undo of a change to a document: set the same keys back to what they were. */
 async function change(ref, update) {
   const document = target(ref);
@@ -158,6 +192,14 @@ export function createCommands() {
         await undo();
         await followVisibility(target(ref), target(ref).flags[ID].visible ?? "all");
       };
+    },
+
+    /** Say who sees several limits, routes or places at once. */
+    async setVisibility(type, ids, visible) {
+      if (!ids.length) return null;
+      const before = ids.map((id) => ({ id, visible: target({ type, id }).flags[ID]?.visible ?? "all" }));
+      await writeVisibility(type, ids.map((id) => ({ id, visible })));
+      return () => writeVisibility(type, before);
     },
 
     async remove(ref) {

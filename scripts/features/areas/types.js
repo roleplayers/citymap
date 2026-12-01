@@ -1,10 +1,11 @@
 /* The limit types in the legend, and the form that makes and changes them. */
 
 import { addItem, removeItem, updateItem } from "../../core/definition.js";
-import { setAll, toggleLayer } from "../../core/view.js";
+import { clearSolo, press, setAll, toggleLayer } from "../../core/view.js";
 import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { form } from "../../ui/form.js";
+import { members } from "../../ui/members.js";
 import { addButton, legendRow } from "../../ui/legend.js";
 
 // Offered while typing a name; any other name is as good.
@@ -16,6 +17,11 @@ export function createTypes({ t, store, shell, commands, apply }) {
     shell.select(null);
     shell.panel(form({
       t,
+      extra: type && members({
+        t, players: store.view.players, note: t("MembersNote"),
+        items: store.view.all.areas.filter((a) => a.layer === type.id),
+        change: (ids, visible) => shell.run(() => commands.setVisibility("limit", ids, visible)),
+      }),
       kicker: t("LimitType"),
       title: type ? type.name : t("NewType"),
       labels: { save: t("Save"), remove: t("Delete"), close: t("Close") },
@@ -49,7 +55,10 @@ export function createTypes({ t, store, shell, commands, apply }) {
       on: layer.on,
       extra: shell.canEdit() ? mark(t, layer.visible) : "",
       data: { "data-layer": layer.id },
-      onclick: (event) => apply(toggleLayer(store.filters, store.view.layers, layer.id, { only: event.altKey })),
+      solo: store.view.solo.limits.includes(layer.id),
+      title: t("SoloHint"),
+      onclick: (event) => apply(press(store.filters, store.view.solo, "limits", layer.id, event.shiftKey,
+        (filters) => toggleLayer(filters, store.view.layers, layer.id))),
     });
     const opacity = el("input", {
       type: "range", min: 0.1, max: 1, step: 0.05, value: layer.opacity,
@@ -75,8 +84,8 @@ export function createTypes({ t, store, shell, commands, apply }) {
       ...view.layers.map(row),
       el("div", { class: "cm-actions" },
         shell.state.edit ? button(t("NewLimit"), newLimit, { class: "cm-primary cm-new-area" }) : null,
-        button(t("All"), () => apply(setAll(store.filters, view.layers, true))),
-        button(t("None"), () => apply(setAll(store.filters, view.layers, false)))),
+        button(t("All"), () => apply(clearSolo(setAll(store.filters, view.layers, true), "limits"))),
+        button(t("None"), () => apply(clearSolo(setAll(store.filters, view.layers, false), "limits")))),
     ],
   });
 }

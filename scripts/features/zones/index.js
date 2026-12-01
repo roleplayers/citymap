@@ -48,7 +48,7 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
 
   const faction = (id) => store.view.factions.find((f) => f.id === id);
   const colorOf = (id) => faction(id)?.color ?? "#888888";
-  const shown = (id) => !(store.view.filters.factions ?? []).includes(id);
+  const shown = (id) => faction(id)?.on !== false;
   const zonesOn = () => (store.view?.zones ?? []).filter((z) => z.on);
   const spot = (seed) => (moving?.id === seed.id ? { ...seed, x: moving.x, y: moving.y } : seed);
 
@@ -86,7 +86,7 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
       return area ? [area.id, area.shapes] : null;
     });
     const colors = zone.shading === "gradient"
-      ? [store.view.factions.map((f) => f.color), store.view.filters.factions]
+      ? store.view.factions.map((f) => [f.color, f.on])
       : null;
     const key = JSON.stringify([zone.mode, zone.overlap, zone.shading, bounds, seeds, walls, colors]);
     const known = cache.get(zone.id);
@@ -114,7 +114,7 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
   function paint(view) {
     const zones = zonesOn().map((zone) => ({ zone, ...territory(zone) }));
     const key = JSON.stringify([
-      camera.scale, !!view.heat, view.filters.factions, view.factions.map((f) => f.color),
+      camera.scale, !!view.heat, view.factions.map((f) => [f.color, f.on]),
       zones.map((z) => [z.zone.id, z.zone.opacity, z.key]),
     ]);
     if (key === painted) return;
@@ -171,7 +171,13 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
     const same = placing?.layer === zone.id && placing.faction === chosen.id;
     stop();
     if (same) return;
-    if (!zone.on) apply({ ...store.filters, hidden: store.filters.hidden.filter((id) => id !== zone.id) });
+    if (!zone.on) {
+      // Placing pins shows their zone, by its switch or by joining the solo.
+      const soloed = store.view.solo.zones;
+      apply(soloed.length
+        ? { ...store.filters, solo: { ...store.filters.solo, zones: [...soloed, zone.id] } }
+        : { ...store.filters, hidden: store.filters.hidden.filter((id) => id !== zone.id) });
+    }
     shell.select(null);
     placing = { layer: zone.id, faction: chosen.id, name: chosen.name };
     shell.cursor("crosshair");

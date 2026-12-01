@@ -44,7 +44,9 @@ export async function importPackage(path) {
     const merged = mergeDefinition(scene.getFlag(ID, "definition"), data.definition);
     await scene.setFlag(ID, "definition", merged);
   }
-  added.regions = await embed(scene, "Region", data.regions, scene.regions);
+  // The module draws limits itself; the core shows them on the Regions layer only.
+  const regions = data.regions.map((region) => ({ visibility: CONST.REGION_VISIBILITY.LAYER, ...region }));
+  added.regions = await embed(scene, "Region", regions, scene.regions);
   added.notes = await embed(scene, "Note", data.notes, scene.notes);
   const there = scene.getFlag(ID, "routes") ?? {};
   const routes = Object.entries(data.routes).filter(([id]) => !there[id]);

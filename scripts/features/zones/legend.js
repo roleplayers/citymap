@@ -1,6 +1,6 @@
 /* Zones, factions and the scale in the legend. */
 
-import { toggleFaction, toggleLayer } from "../../core/view.js";
+import { press, toggleFaction, toggleLayer } from "../../core/view.js";
 import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { addButton, legendRow } from "../../ui/legend.js";
@@ -15,9 +15,12 @@ export function zonesLegend({ t, store, shell, apply, forms, place, placing, mea
         color: faction.color,
         count,
         extra: shell.canEdit() ? mark(t, faction.visible) : "",
-        on: !(view.filters.factions ?? []).includes(faction.id),
+        on: faction.on,
+        solo: view.solo.factions.includes(faction.id),
+        title: t("SoloHint"),
         data: { "data-faction": faction.id },
-        onclick: () => apply(toggleFaction(store.filters, faction.id)),
+        onclick: (event) => apply(press(store.filters, store.view.solo, "factions", faction.id, event.shiftKey,
+          (filters) => toggleFaction(filters, faction.id))),
       }),
       shell.state.edit
         ? [
@@ -40,7 +43,10 @@ export function zonesLegend({ t, store, shell, apply, forms, place, placing, mea
           on: zone.on,
           extra: shell.canEdit() ? mark(t, zone.visible) : "",
           data: { "data-influence": zone.id },
-          onclick: (event) => apply(toggleLayer(store.filters, view.zones, zone.id, { only: event.altKey })),
+          solo: view.solo.zones.includes(zone.id),
+          title: t("SoloHint"),
+          onclick: (event) => apply(press(store.filters, store.view.solo, "zones", zone.id, event.shiftKey,
+            (filters) => toggleLayer(filters, view.zones, zone.id))),
         }),
         editing ? button("✎", () => forms.zone(zone), { class: "cm-icon", title: t("EditZone") }) : null),
       zone.on

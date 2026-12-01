@@ -126,9 +126,13 @@ export function createMapSurface() {
         },
       };
     },
-    /** The scene's own pins step aside while the module draws them. */
-    hideSceneNotes(hidden) {
-      if (canvas.notes) canvas.notes.visible = !hidden;
+    /**
+     * The scene's own pins and regions step aside while the module draws them.
+     * Regions would else show to the Gamemaster over the map, whatever is
+     * switched off in the legend.
+     */
+    hideSceneLayers(hidden) {
+      for (const layer of [canvas.notes, canvas.regions]) if (layer) layer.visible = !hidden;
     },
     destroy() {
       // The textures of shadings are the module's own, and go with them.

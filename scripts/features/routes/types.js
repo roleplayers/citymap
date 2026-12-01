@@ -1,10 +1,11 @@
 /* The route types in the legend, and the form that makes and changes them. */
 
 import { addItem, removeItem, updateItem } from "../../core/definition.js";
-import { setAll, toggleLayer } from "../../core/view.js";
+import { clearSolo, press, setAll, toggleLayer } from "../../core/view.js";
 import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { form } from "../../ui/form.js";
+import { members } from "../../ui/members.js";
 import { addButton, legendRow } from "../../ui/legend.js";
 import { valueField } from "../../ui/values.js";
 
@@ -20,7 +21,11 @@ export function createTypes({ t, store, shell, commands, apply }) {
     shell.select(null);
     shell.panel(form({
       t,
-      extra: attributes.node,
+      extra: el("div", {}, attributes.node, type && members({
+        t, players: store.view.players, note: t("MembersNote"),
+        items: store.view.all.routes.filter((r) => r.layer === type.id),
+        change: (ids, visible) => shell.run(() => commands.setVisibility("route", ids, visible)),
+      })),
       kicker: t("RouteType"),
       title: type ? type.name : t("NewRouteType"),
       labels: { save: t("Save"), remove: t("Delete"), close: t("Close") },
@@ -55,7 +60,10 @@ export function createTypes({ t, store, shell, commands, apply }) {
       on: type.on,
       extra: shell.canEdit() ? mark(t, type.visible) : "",
       data: { "data-route-type": type.id },
-      onclick: (event) => apply(toggleLayer(store.filters, store.view.routeTypes, type.id, { only: event.altKey })),
+      solo: store.view.solo.routes.includes(type.id),
+      title: t("SoloHint"),
+      onclick: (event) => apply(press(store.filters, store.view.solo, "routes", type.id, event.shiftKey,
+        (filters) => toggleLayer(filters, store.view.routeTypes, type.id))),
     });
     const opacity = el("input", {
       type: "range", min: 0.1, max: 1, step: 0.05, value: type.opacity,
@@ -88,8 +96,8 @@ export function createTypes({ t, store, shell, commands, apply }) {
             editing ? button(t("NewRoute"), newRoute, { class: "cm-primary cm-new-route" }) : null,
             view.routeTypes.length > 1
               ? [
-                  button(t("All"), () => apply(setAll(store.filters, view.routeTypes, true))),
-                  button(t("None"), () => apply(setAll(store.filters, view.routeTypes, false))),
+                  button(t("All"), () => apply(clearSolo(setAll(store.filters, view.routeTypes, true), "routes"))),
+                  button(t("None"), () => apply(clearSolo(setAll(store.filters, view.routeTypes, false), "routes"))),
                 ]
               : null),
         ],

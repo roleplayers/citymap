@@ -9,8 +9,33 @@ import { sharedWith } from "./mine.js";
 
 export const emptyFilters = () => ({
   hidden: [], opacity: {}, heat: null, shaded: false, places: true, mine: true, factions: [], privatePins: false,
-  hiddenTypes: [],
+  hiddenTypes: [], solo: {},
 });
+
+/*
+ * Solo: in one group of the legend, only the soloed show, whatever their
+ * switches say. Any number may be soloed; with none, the switches rule again.
+ */
+export const SOLO_GROUPS = ["limits", "routes", "zones", "factions", "types"];
+
+// The solos that name something still there.
+const solos = (filters, group, ids) => (filters.solo?.[group] ?? []).filter((id) => ids.includes(id));
+
+/**
+ * Filters after a click on a legend row. Shift + click solos it. While its group
+ * has a solo, any click on a row adds it to the solo or takes it out.
+ *
+ * @param {object} solo - The solos in force, from the view
+ * @param {(filters) => object} normal - What a click does otherwise
+ */
+export function press(filters, solo, group, id, shift, normal) {
+  const now = solo[group] ?? [];
+  if (!shift && !now.length) return normal(filters);
+  const next = now.includes(id) ? now.filter((other) => other !== id) : [...now, id];
+  return { ...filters, solo: { ...filters.solo, [group]: next } };
+}
+
+export const clearSolo = (filters, group) => ({ ...filters, solo: { ...filters.solo, [group]: [] } });
 
 /** Stands, among the hidden types, for the places that have none. */
 export const UNTYPED = "";
@@ -28,18 +53,23 @@ const allowed = (item, user) => includes(item.visible, user);
  */
 export function buildView(snapshot, user, filters = emptyFilters()) {
   const hidden = new Set(filters.hidden);
+  const solo = {};
+  // Whether something of a group shows: by its solo if any, else by its switch.
+  const shows = (group, id, off) => (solo[group].length ? solo[group].includes(id) : !off);
   const permitted = snapshot.areas.filter((area) => allowed(area, user));
   const drawn = (snapshot.routes ?? []).filter((route) => allowed(route, user));
-  const typesOf = (kind, items) => snapshot.definition.layers
-    .filter((layer) => layer.kind === kind && allowed(layer, user))
-    .map((layer) => ({
+  const typesOf = (kind, group, items) => {
+    const found = snapshot.definition.layers.filter((layer) => layer.kind === kind && allowed(layer, user));
+    solo[group] = solos(filters, group, found.map((layer) => layer.id));
+    return found.map((layer) => ({
       ...layer,
-      on: !hidden.has(layer.id),
+      on: shows(group, layer.id, hidden.has(layer.id)),
       opacity: filters.opacity?.[layer.id] ?? 1,
       count: items.filter((item) => item.layer === layer.id).length,
     }));
-  const layers = typesOf("areas", permitted);
-  const routeTypes = typesOf("lines", drawn);
+  };
+  const layers = typesOf("areas", "limits", permitted);
+  const routeTypes = typesOf("lines", "routes", drawn);
   const byId = new Map(layers.map((layer) => [layer.id, layer]));
   const known = permitted.filter((area) => byId.has(area.layer));
   // A route takes its type's colour unless it has its own, and its dashes.
@@ -58,7 +88,11 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
   // A seed of a zone or a faction the user may not see is no place of theirs.
   const hiddenZones = new Set(
     snapshot.definition.layers.filter((l) => l.kind === "influence" && !allowed(l, user)).map((l) => l.id));
-  const factions = (snapshot.definition.factions ?? []).filter((f) => allowed(f, user));
+  const permittedFactions = (snapshot.definition.factions ?? []).filter((f) => allowed(f, user));
+  solo.factions = solos(filters, "factions", permittedFactions.map((f) => f.id));
+  const factions = permittedFactions.map((f) => ({
+    ...f, on: shows("factions", f.id, (filters.factions ?? []).includes(f.id)),
+  }));
   const hiddenFactions = new Set(
     (snapshot.definition.factions ?? []).filter((f) => !allowed(f, user)).map((f) => f.id));
   const everyType = snapshot.definition.types ?? [];
@@ -87,27 +121,30 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
   });
   const defaults = { ...DEFAULTS, ...snapshot.defaults };
   // A hidden seed is left out, so it does not shape what a player sees.
-  const zones = snapshot.definition.layers
-    .filter((layer) => layer.kind === "influence" && allowed(layer, user))
-    .map((zone) => ({
+  const permittedZones = snapshot.definition.layers
+    .filter((layer) => layer.kind === "influence" && allowed(layer, user));
+  solo.zones = solos(filters, "zones", permittedZones.map((zone) => zone.id));
+  const zones = permittedZones.map((zone) => ({
       ...zone,
       mode: zone.mode ?? defaults.mode,
       overlap: zone.overlap ?? defaults.overlap,
       shading: zone.shading ?? defaults.shading,
       own: { mode: zone.mode, overlap: zone.overlap, shading: zone.shading },
-      on: !hidden.has(zone.id),
+      on: shows("zones", zone.id, hidden.has(zone.id)),
       opacity: filters.opacity?.[zone.id] ?? 1,
       seeds: places.filter((p) => p.influence?.layer === zone.id),
     }));
   const seeded = new Set(zones.flatMap((zone) => zone.seeds.map((p) => p.id)));
   const plain = places.filter((place) => !seeded.has(place.id));
   const off = new Set(filters.hiddenTypes ?? []);
+  solo.types = solos(filters, "types", [...permittedTypes.map((type) => type.id), UNTYPED]);
   const types = permittedTypes.map((type) => ({
-    ...type, on: !off.has(type.id), count: plain.filter((p) => p.types.includes(type.id)).length,
+    ...type, on: shows("types", type.id, off.has(type.id)), count: plain.filter((p) => p.types.includes(type.id)).length,
   }));
-  const untyped = { on: !off.has(UNTYPED), count: plain.filter((p) => !p.types.length).length };
+  const untyped = { on: shows("types", UNTYPED, off.has(UNTYPED)), count: plain.filter((p) => !p.types.length).length };
+  const typesOn = new Set(types.filter((type) => type.on).map((type) => type.id));
   // A place shows while one of its types is on.
-  const switched = (place) => (place.types.length ? place.types.some((id) => !off.has(id)) : untyped.on);
+  const switched = (place) => (place.types.length ? place.types.some((id) => typesOn.has(id)) : untyped.on);
   const permissions = snapshot.definition.permissions ?? normalizePermissions();
   const owners = snapshot.owners ?? [];
   const shared = sharedWith(owners, user, { permissions, countPrivate: filters.privatePins === true });
@@ -134,6 +171,7 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     // What bounds influence: every limit, so that all users get the same shapes.
     walls: snapshot.areas,
     filters,
+    solo,
   };
   if (view.heat) {
     const readings = limitReadings(view, view.heat);

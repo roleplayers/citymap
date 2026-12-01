@@ -22,6 +22,14 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
   let peeked = null;
   let shown = false;
   let following = false; // a step through history must not add to it
+  let returning = null; // how far down a page was left, while it comes back
+  const left = new Map(); // route -> how far down it was left
+  const keyOf = (route) => `${route.type}:${route.id}`;
+  const scrolled = () => document.querySelector("#citymap .cm-page");
+  const leave = () => {
+    const page = scrolled();
+    if (shown && page && nav.current) left.set(keyOf(nav.current), page.scrollTop);
+  };
 
   const newId = () => `l${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
   const canEdit = () => shell.canEdit();
@@ -29,9 +37,11 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
   const find = (route) => store.view.all[LISTS[route.type]].find((item) => item.id === route.id);
   const go = (route) => shell.select(route);
   const step = (n) => {
+    leave();
     const route = nav.step(n);
     if (!route) return;
     following = true;
+    returning = left.get(keyOf(route)) ?? 0;
     shell.select(route);
     following = false;
   };
@@ -44,6 +54,11 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
 
   const pages = createPages({
     t, shell, documents, user, travelDefault, travel, enlarge, go,
+    // A text arrives after its page: only then can the place left be found again.
+    filled: () => {
+      if (returning !== null && scrolled()) scrolled().scrollTop = returning;
+      returning = null;
+    },
     mapName: () => store.snapshot.name,
     peek: (route) => {
       peeked = route;
@@ -74,10 +89,11 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
     if (target) crumbs.push([route, target.name]);
 
     const bar = el("nav", { class: "cm-bar" },
-      button("◂", () => step(-1), { class: "cm-icon cm-back", title: t("Back"), disabled: !nav.can(-1) }),
-      button("▸", () => step(1), { class: "cm-icon cm-forward", title: t("Forward"), disabled: !nav.can(1) }),
-      el("ol", {}, crumbs.map(([to, name]) => el("li", {}, el("button", { type: "button", onclick: () => go(to) }, name)))),
-      button("✕", () => shell.select(null), { class: "cm-icon cm-close-reader", title: t("Close") }));
+      el("div", { class: "cm-steps" },
+        button(`◂ ${t("Back")}`, () => step(-1), { class: "cm-step cm-back", title: t("BackHint"), disabled: !nav.can(-1) }),
+        button(`${t("Forward")} ▸`, () => step(1), { class: "cm-step cm-forward", title: t("ForwardHint"), disabled: !nav.can(1) }),
+        button("✕", () => shell.select(null), { class: "cm-icon cm-close-reader", title: t("Close") })),
+      el("ol", {}, crumbs.map(([to, name]) => el("li", {}, el("button", { type: "button", onclick: () => go(to) }, name)))));
 
     const body = target
       ? pages.entry(target, view, {
@@ -117,7 +133,7 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
     }, bar, page);
     const focus = focused();
     shell.panel(reader);
-    page.scrollTop = scroll;
+    page.scrollTop = keepScroll ? scroll : returning ?? 0;
     if (keepScroll) refocus(page, focus);
   }
 
@@ -154,6 +170,10 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
   return {
     selected(route) {
       peeked = null;
+      if (!following) {
+        leave();
+        returning = null;
+      }
       shown = !!route && PAGES.includes(route.type);
       document.querySelector("#citymap")?.classList.toggle("cm-reading", shown);
       if (!shown) return;
@@ -169,6 +189,8 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
     },
     closed() {
       nav.clear();
+      left.clear();
+      returning = null;
       shown = editing = false;
       peeked = null;
     },
@@ -193,6 +215,11 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
         limitsAt(store.view.areas, world)[0];
       if (target) link(target, event);
       else shell.toast(t("DropOnSomething"));
+      return true;
+    },
+    travelHistory(n) {
+      if (!shown) return false;
+      step(n);
       return true;
     },
     key(event) {

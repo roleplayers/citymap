@@ -226,6 +226,15 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
 
   const fit = () => camera.frame(camera.sceneBox(), free(), 4);
 
+  // The side buttons of a mouse go through the reader's history, and never
+  // leave the game as the browser's would.
+  function mouseNav(event) {
+    if (![3, 4].includes(event.button)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.type === "mouseup") registry.ask("travelHistory", event.button === 3 ? -1 : 1);
+  }
+
   /* ---- search ----------------------------------------------------- */
   function search() {
     const text = parts.search.value;
@@ -300,7 +309,9 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     window.addEventListener("keyup", swallow, true);
     state.open = true;
     camera.remember();
-    surface.hideSceneNotes(true);
+    surface.hideSceneLayers(true);
+    window.addEventListener("mousedown", mouseNav, true);
+    window.addEventListener("mouseup", mouseNav, true);
     parts.legend.render();
     registry.each("opened");
     redraw();
@@ -316,7 +327,9 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     window.removeEventListener("keyup", swallow, true);
     registry.each("closed");
     history.clear();
-    surface.hideSceneNotes(false);
+    surface.hideSceneLayers(false);
+    window.removeEventListener("mousedown", mouseNav, true);
+    window.removeEventListener("mouseup", mouseNav, true);
     surface.destroy();
     root.remove();
     root = parts = drag = null;

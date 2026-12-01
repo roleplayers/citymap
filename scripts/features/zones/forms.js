@@ -3,7 +3,9 @@
 import { addItem, removeItem, updateItem } from "../../core/definition.js";
 import { MODES } from "../../core/geometry/influence.js";
 import { calibrate } from "../../core/scale.js";
+import { el } from "../../ui/dom.js";
 import { form } from "../../ui/form.js";
+import { members } from "../../ui/members.js";
 import { valueField } from "../../ui/values.js";
 
 export function createForms({ t, store, shell, commands, documents }) {
@@ -22,12 +24,20 @@ export function createForms({ t, store, shell, commands, documents }) {
   const carried = (kind, item) =>
     valueField({ t, kind, attributes: store.view.attributes, values: item?.values, scale: store.view.scale });
 
+  // The influence pins of a zone or a faction, with who sees each.
+  const pins = (matches) =>
+    members({
+      t, players: store.view.players, note: t("MembersNote"),
+      items: store.view.all.places.filter((p) => p.influence && matches(p.influence)),
+      change: (ids, visible) => shell.run(() => commands.setVisibility("place", ids, visible)),
+    });
+
   return {
     zone(zone) {
       const units = store.view.scale?.units;
       const attributes = carried("zone", zone);
       open({
-        extra: attributes.node,
+        extra: el("div", {}, attributes.node, zone && pins((seed) => seed.layer === zone.id)),
         kicker: t("Influence"),
         title: zone ? zone.name : t("NewZone"),
         fields: [
@@ -54,7 +64,7 @@ export function createForms({ t, store, shell, commands, documents }) {
       const used = faction && store.snapshot.places.some((p) => p.influence?.faction === faction.id);
       const attributes = carried("faction", faction);
       open({
-        extra: attributes.node,
+        extra: el("div", {}, attributes.node, faction && pins((seed) => seed.faction === faction.id)),
         kicker: t("Faction"),
         title: faction ? faction.name : t("NewFaction"),
         fields: [

@@ -24,6 +24,27 @@ scene up as a map.
 | Marker on the open place  | `G`                                      |
 | Legend, whole map, close  | `L`, `F`, `Esc` or `M`                   |
 
+## Legend and reader
+
+- Click a legend row to switch it on or off.
+- `Shift` + click **solos** it: of its group (limit types, route types, zones,
+  factions or place types) only the soloed show. Solo as many as you like; their
+  switches turn red. While a group has a solo, clicking its rows adds and removes
+  solos; with the last one gone, the switches rule again.
+- **Back** and **Forward** at the top of a page (or `Alt` + arrows, `Backspace`,
+  the side buttons of a mouse) go through the pages read. A link in a text to a
+  page of the map opens in the reader; other links open as Foundry opens them.
+
+While the map is open, Foundry's own pins and regions are not drawn.
+
+## Many at once
+
+The window of a limit type, route type, zone, faction or place type (the pencil
+in the legend, Edit map; **No type** has one too) lists everything of it with who
+sees each. Change one, or search the list and **Set all listed**. Changes there
+are saved at once, and `Ctrl` + `Z` takes them back. The visibility of a type is
+its own: players see an item only if both allow it.
+
 ## Limits (Gamemaster)
 
 A **limit** is any boundary: a district, a kingdom, a diocese, a biome. Limits

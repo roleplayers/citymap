@@ -6,12 +6,13 @@ import { button, el } from "./dom.js";
 export const addButton = (title, onclick, cls) =>
   button("+", onclick, { class: `cm-add ${cls}`, title, "aria-label": title });
 
-/** A switch row: colour, name, count. */
-export const legendRow = ({ name, color, count, on, onclick, extra, data = {} }) =>
+/** A switch row: colour, name, count; a soloed one has a switch of its own. */
+export const legendRow = ({ name, color, count, on, onclick, extra, solo = false, title = null, data = {} }) =>
   el("button", {
     type: "button",
-    class: `cm-row${on ? "" : " cm-off"}`,
+    class: `cm-row${on ? "" : " cm-off"}${solo ? " cm-solo" : ""}`,
     "aria-pressed": String(on),
+    title,
     onclick,
     ...data,
   },
