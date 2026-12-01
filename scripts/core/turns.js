@@ -90,3 +90,39 @@ export function atTurn(snapshot, turn) {
 
 const pick = ({ id, name, x, y, color, visible, icon, influence, values }) =>
   ({ id, name, x, y, color, visible, icon, influence, values });
+
+// Values to write over those held now: what the turn does not carry is emptied.
+const over = (now, then) => ({ ...Object.fromEntries(Object.keys(now ?? {}).map((id) => [id, null])), ...then });
+
+const changed = (items, map) =>
+  Object.fromEntries(
+    items
+      .filter((item) => map[item.id] && JSON.stringify(item.values ?? {}) !== JSON.stringify(map[item.id]))
+      .map((item) => [item.id, over(item.values, map[item.id])]),
+  );
+
+/**
+ * What must be written for a map to stand again as it did at a turn. Limits,
+ * routes and places made since stay; influence pins placed since go, unless they
+ * were places then, which they become again.
+ */
+export function restorePlan(snapshot, turn) {
+  const places = snapshot.places ?? [];
+  const present = new Map(places.map((place) => [place.id, place]));
+  const kept = new Set(turn.seeds.map((seed) => seed.id));
+  const gone = places.filter((place) => place.influence && !kept.has(place.id));
+  const plain = places.filter((place) => !kept.has(place.id) && turn.places[place.id]);
+  return {
+    seeds: {
+      create: turn.seeds.filter((seed) => !present.has(seed.id)),
+      update: turn.seeds
+        .filter((seed) => present.has(seed.id))
+        .map((seed) => ({ ...seed, values: over(present.get(seed.id).values, seed.values) })),
+      clear: gone.filter((place) => turn.places[place.id]).map((place) => place.id),
+      remove: gone.filter((place) => !turn.places[place.id]).map((place) => place.id),
+    },
+    places: changed(plain, turn.places),
+    areas: changed(snapshot.areas, turn.areas),
+    routes: changed(snapshot.routes ?? [], turn.routes),
+  };
+}

@@ -2,6 +2,10 @@
  * The strength of influence over a grid. A seed is strongest where it stands and
  * fades to its reach; a faction counts through its strongest seed on each cell.
  * The same figures shade the map and give the shares of a limit.
+ *
+ * A seed may be veiled: the user does not see it. It still holds its ground and
+ * pushes borders, so that what the user does see is drawn as it really is, but
+ * nothing of its own is shown.
  */
 
 import { passage } from "./barriers.js";
@@ -13,7 +17,10 @@ import { keptWithin } from "./places.js";
 const rule = (zone) =>
   zone.mode === "voronoi" ? "near" : zone.mode === "both" || zone.overlap === "owner" ? "power" : "strength";
 
-/** The seeds of a zone as the grid needs them: reach, faction and bounds. */
+/**
+ * The seeds of a zone as the grid needs them: reach, faction and bounds; those
+ * of the zone the user does not see come along, veiled.
+ */
 export function seedsOn(view, zone, grid, seeds = zone.seeds) {
   const masks = new Map();
   const within = (area) => {
@@ -21,13 +28,15 @@ export function seedsOn(view, zone, grid, seeds = zone.seeds) {
     if (!masks.has(area.id)) masks.set(area.id, rasterize(grid, area.shapes));
     return masks.get(area.id);
   };
-  return seeds.map((seed) => ({
+  const laid = (veiled) => (seed) => ({
     x: seed.x,
     y: seed.y,
     faction: seed.influence.faction,
     radius: reach(zone, seed.influence, view.scale),
     within: within(keptWithin(view.walls, seed)),
-  }));
+    veiled,
+  });
+  return [...seeds.map(laid(false)), ...(zone.veiled ?? []).map(laid(true))];
 }
 
 const byFaction = (seeds) => {
@@ -39,10 +48,14 @@ const byFaction = (seeds) => {
   return [...groups];
 };
 
-// Radius modes: each faction's cells are laid over what the others left.
+// Radius modes: each faction's cells are laid over what the others left. On each
+// cell it reaches, a faction has the strength and the claim of all its seeds,
+// and those of the seeds in sight.
 function reaching(grid, groups, holds, barriers, visit) {
   const scratch = new Float32Array(grid.size);
   const power = new Float32Array(grid.size);
+  const seen = new Float32Array(grid.size);
+  const seenPower = new Float32Array(grid.size);
   const touched = [];
   groups.forEach(([, seeds], f) => {
     touched.length = 0;
@@ -67,13 +80,18 @@ function reaching(grid, groups, holds, barriers, visit) {
             power[i] = own;
           } else power[i] = Math.min(power[i], own);
           if (strength > scratch[i]) scratch[i] = strength;
+          if (seed.veiled) continue;
+          if (!seen[i] || own < seenPower[i]) seenPower[i] = own;
+          if (strength > seen[i]) seen[i] = strength;
         }
       }
     }
     for (const i of touched) {
-      // The lower the rank, the better the claim.
-      visit(i, f, scratch[i], holds === "power" ? power[i] : -scratch[i]);
+      // The lower the claim, the better.
+      const byPower = holds === "power";
+      visit(i, f, scratch[i], byPower ? power[i] : -scratch[i], seen[i], byPower ? seenPower[i] : -seen[i]);
       scratch[i] = 0;
+      seen[i] = 0;
     }
   });
 }
@@ -83,32 +101,50 @@ function reaching(grid, groups, holds, barriers, visit) {
  * @param {object} zone - With its mode and overlap
  * @param {object[]} seeds - From seedsOn
  * @param {object[]} [barriers] - Those that stand against this zone
- * @returns {{factions: string[], owner: Int16Array, rivals: Uint8Array,
- *   second: Int16Array, blend: Float32Array, sum: Float32Array[],
- *   max: Float32Array}} For each cell: the faction that holds it (-1 none), how
- *   many reach it and how strongly
+ * @returns {{factions: string[], owner: Int16Array, unknown: Uint8Array,
+ *   rivals: Uint8Array, max: Float32Array}} For each cell: the faction shown to
+ *   hold it (-1 none), whether someone out of sight holds it, how many reach it
+ *   and how strongly the strongest in sight does
  */
 export function spread(grid, zone, seeds, barriers = []) {
   const groups = byFaction(seeds);
   const factions = groups.map(([id]) => id);
   const owner = new Int16Array(grid.size).fill(-1);
+  const unknown = new Uint8Array(grid.size);
   const rivals = new Uint8Array(grid.size);
   const holds = rule(zone);
   const max = new Float32Array(grid.size);
+  const veils = seeds.some((s) => s.veiled);
   const contributions = [];
 
   if (holds !== "near") {
-    const rank = new Float32Array(grid.size).fill(Infinity);
-    reaching(grid, groups, holds, barriers, (i, f, strength, claim) => {
+    // The two best claims on each cell.
+    const first = new Float32Array(grid.size).fill(Infinity);
+    const next = new Float32Array(grid.size).fill(Infinity);
+    const claims = [];
+    reaching(grid, groups, holds, barriers, (i, f, strength, claim, seen, seenClaim) => {
       rivals[i] = Math.min(255, rivals[i] + 1);
-      if (strength > max[i]) max[i] = strength;
-      if (claim < rank[i]) {
-        rank[i] = claim;
+      if (seen > max[i]) max[i] = seen;
+      if (claim < first[i]) {
+        next[i] = first[i];
+        first[i] = claim;
         owner[i] = f;
-      }
-      contributions.push(i, f, strength);
+      } else if (claim < next[i]) next[i] = claim;
+      contributions.push(i, f, strength, seen);
+      if (veils) claims.push(seenClaim);
     });
-    return { factions, owner, rivals, max, contributions, holds };
+    if (veils) {
+      // A faction is shown holding a cell where what is seen of it beats every
+      // other faction.
+      const holder = Int16Array.from(owner);
+      owner.fill(-1);
+      for (let k = 0; k < claims.length; k += 1) {
+        const [i, f, seen] = [contributions[4 * k], contributions[4 * k + 1], contributions[4 * k + 3]];
+        if (seen && claims[k] <= (holder[i] === f ? next[i] : first[i])) owner[i] = f;
+      }
+      for (let i = 0; i < grid.size; i += 1) unknown[i] = holder[i] >= 0 && owner[i] < 0 ? 1 : 0;
+    }
+    return { factions, owner, unknown, rivals, max, contributions, holds };
   }
 
   // The whole map goes to the nearest seed; near a border the runner up shows.
@@ -117,40 +153,49 @@ export function spread(grid, zone, seeds, barriers = []) {
   const band = grid.cell * 4;
   const index = new Map(factions.map((id, f) => [id, f]));
   const flat = seeds.map((s) => ({ ...s, f: index.get(s.faction) }));
+  // The nearest seed in sight of each faction, kept while one cell is weighed.
+  const sight = new Float64Array(factions.length);
   for (let i = 0; i < grid.size; i += 1) {
     const x = grid.x + ((i % grid.cols) + 0.5) * grid.cell;
     const y = grid.y + (Math.floor(i / grid.cols) + 0.5) * grid.cell;
-    let [best, next, first, other] = [Infinity, Infinity, -1, -1];
+    let [best, runner, held, other] = [Infinity, Infinity, -1, -1];
+    if (veils) sight.fill(Infinity);
     for (const seed of flat) {
       if (seed.within && !seed.within[i]) continue;
       let squared = (seed.x - x) ** 2 + (seed.y - y) ** 2;
       // A barrier only lengthens the way: farther than the runner up, no need to ask.
-      if (squared >= next) continue;
+      if (squared >= runner) continue;
       if (barriers.length) {
         const through = passage(barriers, seed.x, seed.y, x, y);
         if (!through) continue;
         squared /= through * through;
       }
+      if (veils && !seed.veiled && squared < sight[seed.f]) sight[seed.f] = squared;
       if (squared < best) {
-        if (first !== seed.f) [next, other] = [best, first];
-        [best, first] = [squared, seed.f];
-      } else if (squared < next && seed.f !== first) [next, other] = [squared, seed.f];
+        if (held !== seed.f) [runner, other] = [best, held];
+        [best, held] = [squared, seed.f];
+      } else if (squared < runner && seed.f !== held) [runner, other] = [squared, seed.f];
     }
-    if (first < 0) continue;
-    owner[i] = first;
+    if (held < 0) continue;
     rivals[i] = 1;
+    if (veils && !(sight[held] <= runner)) {
+      unknown[i] = 1;
+      continue;
+    }
+    owner[i] = held;
     max[i] = 1;
-    if (other >= 0) {
-      blend[i] = Math.max(0, 1 - (Math.sqrt(next) - Math.sqrt(best)) / band);
+    if (other >= 0 && !(veils && sight[other] === Infinity)) {
+      blend[i] = Math.max(0, 1 - (Math.sqrt(runner) - Math.sqrt(best)) / band);
       second[i] = other;
     }
   }
-  return { factions, owner, rivals, max, second, blend, holds };
+  return { factions, owner, unknown, rivals, max, second, blend, holds };
 }
 
 /**
  * The shading of a zone: stronger ground is more opaque, and where factions
- * overlap their colours run into one another.
+ * overlap their colours run into one another. A faction out of sight thins the
+ * colours it contests, without showing its own.
  *
  * @param {(faction: string) => number[]|null} colorOf - Red, green and blue, or
  *   null for a faction switched off
@@ -182,23 +227,30 @@ export function shade(grid, zone, found, colorOf, { flat = false } = {}) {
   }
 
   const total = new Float32Array(grid.size);
+  const veiled = new Float32Array(grid.size);
   const mixed = new Float32Array(grid.size * 3);
   const strongest = new Float32Array(grid.size);
   const { contributions } = found;
-  for (let k = 0; k < contributions.length; k += 3) {
-    const [i, f, strength] = [contributions[k], contributions[k + 1], contributions[k + 2]];
+  // Squared, so that the stronger faction leads the mix clearly.
+  const weigh = (strength) => strength * strength + 1e-4;
+  for (let k = 0; k < contributions.length; k += 4) {
+    const [i, f, strength, seen] = [contributions[k], contributions[k + 1], contributions[k + 2], contributions[k + 3]];
+    if (!seen) {
+      veiled[i] += weigh(strength);
+      continue;
+    }
     const color = colors[f];
     // Colours only: the ground shows its holder, however many reach it.
     if (!color || (zone.overlap === "owner" && found.owner[i] !== f)) continue;
-    // Squared, so that the stronger faction leads the mix clearly.
-    const weight = strength * strength + 1e-4;
+    const weight = weigh(seen);
     total[i] += weight;
     for (let c = 0; c < 3; c += 1) mixed[i * 3 + c] += color[c] * weight;
-    strongest[i] = Math.max(strongest[i], strength);
+    strongest[i] = Math.max(strongest[i], seen);
   }
   for (let i = 0; i < grid.size; i += 1) {
     if (!total[i]) continue;
-    put(i, [0, 1, 2].map((c) => mixed[i * 3 + c] / total[i]), 0.16 + 0.54 * strongest[i]);
+    const share = zone.overlap === "owner" ? 1 : total[i] / (total[i] + veiled[i]);
+    put(i, [0, 1, 2].map((c) => mixed[i * 3 + c] / total[i]), (0.16 + 0.54 * strongest[i]) * share);
   }
   return rgba;
 }

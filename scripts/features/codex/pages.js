@@ -160,19 +160,25 @@ export function createPages(context) {
         el("span", {}, name), el("em", {}, percent(share), change),
         el("i", {}, el("s", { style: `width:${share * 100}%;background:${color}` })));
     // Folded, it still says who dominates, and leaves the page to the text.
-    const lead = zones[0] && view.factions.find((f) => f.id === zones[0].shares[0].faction);
+    // Where more is held out of sight than by any faction seen, nobody is named.
+    const leads = ({ shares, unknown }) => shares[0].share >= unknown;
+    const lead = zones[0] && leads(zones[0]) && view.factions.find((f) => f.id === zones[0].shares[0].faction);
     return el("details", { "data-group": "Statistics", class: "cm-stats", open: statsOpen, ontoggle: (e) => (statsOpen = e.target.open) },
       el("summary", {},
         el("h3", {}, t("Statistics")),
         lead ? el("span", { style: `color:${lead.color}` }, t("Dominant", { name: lead.name })) : null),
-      zones.map(({ zone, shares, contested, free }) => {
+      zones.map(({ zone, shares, contested, free, unknown }) => {
         const named = shares.map((s) => ({ ...s, faction: view.factions.find((f) => f.id === s.faction) }));
+        const dominant = leads({ shares, unknown })
+          ? t("Dominant", { name: named[0].faction?.name ?? "—" })
+          : t("DominantUnknown");
         return el("div", { "data-stats": zone.id },
-          el("p", { class: "cm-dominant" }, `${zone.name}: ${t("Dominant", { name: named[0].faction?.name ?? "—" })}`),
+          el("p", { class: "cm-dominant" }, `${zone.name}: ${dominant}`),
           past ? el("p", { class: "cm-since" }, t("Since", { name: past.name })) : null,
           named.slice(0, 6).map((s) => bar(s.faction?.name ?? "—", s.share, s.faction?.color ?? "#888888", {},
             past ? moved(s.share, was(zone, s.faction?.id)) : null)),
           contested > 0.005 ? bar(t("Contested"), contested, "#ffffff", { "data-contested": "true" }) : null,
+          unknown > 0.005 ? bar(t("Unknown"), unknown, "#9a9ab0", { "data-unknown": "true" }) : null,
           free > 0.005 ? bar(t("Unheld"), free, "#555566", { "data-unheld": "true" }) : null);
       }),
       attributes.map(({ attribute, average, lowest, highest }) =>

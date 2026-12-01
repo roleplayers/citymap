@@ -125,8 +125,15 @@ A zone's **shading** is one of two:
 With a radius, **contested ground** (where two factions both reach) shows both
 factions, or the holder only. The module settings give the default mode, overlap
 and shading; a zone may set its own. A new zone is the Gamemaster's until shared,
-and a hidden pin does not shape what players see. Every player can switch zones
-and factions on and off.
+and every player can switch zones and factions on and off.
+
+**Hidden pins**: when a player sees some pins of a zone and not others, the
+hidden ones still **shape what the player sees**, so that a shared pin shows the
+ground it really holds: borders stop at the hidden rival and contested colours
+thin, with nothing of the rival shown. The statistics call that ground
+**Unknown**. A zone may instead let hidden pins **count for nothing** to
+players, who then see each shared pin's full reach. Attribute values never count
+pins the reader does not see.
 
 **Keep inside**, on a pin's page, stops its influence at the border of the limit
 of the chosen type that holds the pin. Flat shapes ignore the holes of a limit.
@@ -163,7 +170,12 @@ beside **Turns**. A turn is the Gamemaster's until shared.
 - A limit's statistics show what changed since the turn before the one shown, or
   since the last turn.
 
-A turn cannot yet be restored onto the map.
+**Restore onto the map**, in a turn's window, makes the map stand as it did:
+influence pins return to their places and values, zones and factions take back
+their values and radius, and pins placed since are removed (a place that had
+become a pin goes back to being a place). Limits, routes and places made since
+stay; barriers are not part of a turn. It asks first, and `Ctrl` + `Z` takes it
+back while the map stays open.
 
 ## Attributes
 

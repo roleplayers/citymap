@@ -45,6 +45,8 @@ const normalizeZone = (layer) => ({
   mode: MODES.includes(layer.mode) ? layer.mode : null,
   overlap: ["owner", "contested"].includes(layer.overlap) ? layer.overlap : null,
   shading: ["flat", "gradient"].includes(layer.shading) ? layer.shading : null,
+  // Whether pins a player does not see still shape what the player does see.
+  hiddenPins: layer.hiddenPins === "ignore" ? "ignore" : "shape",
   radius: Number(layer.radius) > 0 ? Number(layer.radius) : 100,
   radiusPerPin: layer.radiusPerPin !== false,
   // A new zone is the Gamemaster's until shared.
@@ -199,6 +201,16 @@ export function updateItem(definition, list, id, changes) {
     [list]: definition[list].map((item) => (item.id === id ? normalize({ ...item, ...changes, id }) : item)),
   };
 }
+
+/** A definition with what zones and factions held at a turn. */
+export const restoreDefinition = (definition, turn) => ({
+  ...definition,
+  layers: definition.layers.map((layer) => {
+    const saved = layer.kind === "influence" ? turn.zones[layer.id] : null;
+    return saved ? { ...layer, radius: saved.radius ?? layer.radius, values: saved.values } : layer;
+  }),
+  factions: definition.factions.map((f) => (turn.factions[f.id] ? { ...f, values: turn.factions[f.id] } : f)),
+});
 
 export const removeItem = (definition, list, id) => ({
   ...definition,

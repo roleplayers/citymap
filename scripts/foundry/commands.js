@@ -4,7 +4,9 @@
  */
 
 import { normalizeAudience } from "../core/audience.js";
-import { createDefinition, readDefinition } from "../core/definition.js";
+import { createDefinition, readDefinition, restoreDefinition } from "../core/definition.js";
+import { captureTurn, normalizeTurn, restorePlan } from "../core/turns.js";
+import { readSnapshot } from "./repository.js";
 import { ID } from "./settings.js";
 
 const PIN_ICON = "icons/svg/book.svg";
@@ -119,6 +121,44 @@ async function writeVisibility(type, list) {
       list.map(({ id, visible }) => ({ _id: id, [`${path}.visible`]: visible })));
   }
   await followAll(list.map(({ id, visible }) => ({ document: target({ type, id }), visible })));
+}
+
+// Flag keys that write each attribute value by itself.
+const valueKeys = (values) =>
+  Object.fromEntries(Object.entries(values ?? {}).map(([key, value]) => [`flags.${ID}.values.${key}`, value]));
+
+/** Write a turn's state onto the map. `raw` holds whole notes to bring back. */
+async function applyTurn(turn, plan, raw = new Map()) {
+  const path = `flags.${ID}`;
+  const fresh = plan.seeds.create.map((seed) => raw.get(seed.id) ?? {
+    _id: seed.id, x: Math.round(seed.x), y: Math.round(seed.y), text: seed.name, texture: { src: PIN_ICON },
+    flags: {
+      [ID]: {
+        pin: true, color: seed.color, visible: seed.visible, influence: seed.influence, values: seed.values, icon: seed.icon,
+      },
+    },
+  });
+  const notes = new Map();
+  const note = (id, changes) => notes.set(id, { ...notes.get(id), _id: id, ...changes });
+  for (const seed of plan.seeds.update) {
+    note(seed.id, {
+      x: Math.round(seed.x), y: Math.round(seed.y), text: seed.name,
+      [`${path}.pin`]: true, [`${path}.color`]: seed.color, [`${path}.visible`]: seed.visible,
+      [`${path}.influence`]: seed.influence, [`${path}.icon`]: seed.icon, ...valueKeys(seed.values),
+    });
+  }
+  for (const id of plan.seeds.clear) note(id, { [`${path}.influence`]: null });
+  for (const [id, values] of Object.entries(plan.places)) note(id, valueKeys(values));
+  if (fresh.length) await scene().createEmbeddedDocuments("Note", fresh, { keepId: true });
+  if (notes.size) await scene().updateEmbeddedDocuments("Note", [...notes.values()]);
+  if (plan.seeds.remove.length) await scene().deleteEmbeddedDocuments("Note", plan.seeds.remove);
+  const areas = Object.entries(plan.areas).map(([id, values]) => ({ _id: id, ...valueKeys(values) }));
+  if (areas.length) await scene().updateEmbeddedDocuments("Region", areas);
+  const routes = Object.entries(plan.routes).flatMap(([id, values]) =>
+    Object.entries(values).map(([key, value]) => [`${path}.routes.${id}.values.${key}`, value]));
+  if (routes.length) await scene().update(Object.fromEntries(routes));
+  const { definition } = readDefinition(scene().getFlag(ID, "definition"));
+  await scene().setFlag(ID, "definition", restoreDefinition(definition, turn));
 }
 
 /* Undo of a change to a document: set the same keys back to what they were. */
@@ -244,6 +284,17 @@ export function createCommands() {
       });
       await write({ name, visible });
       return () => write(before);
+    },
+    /** Make the map stand again as it did at a turn. */
+    async restoreTurn(id) {
+      const snapshot = readSnapshot(scene());
+      const turn = snapshot.turns.find((item) => item.id === id);
+      if (!turn) throw new Error(`No turn ${id} on this scene`);
+      const before = normalizeTurn("before", captureTurn(snapshot, { name: "Before", order: 0 }));
+      const plan = restorePlan(snapshot, turn);
+      const removed = new Map(plan.seeds.remove.map((pin) => [pin, scene().notes.get(pin).toObject()]));
+      await applyTurn(turn, plan);
+      return () => applyTurn(before, restorePlan(readSnapshot(scene()), before), removed);
     },
     async removeTurn(id) {
       const before = foundry.utils.deepClone(scene().getFlag(ID, "turns")[id]);

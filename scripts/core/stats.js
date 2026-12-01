@@ -15,7 +15,7 @@ const SPOTS = 700;
 const round = (n) => Math.round(n * 100) / 100;
 
 /**
- * @returns {{zones: {zone, shares: {faction, share}[], contested, free}[],
+ * @returns {{zones: {zone, shares: {faction, share}[], contested, free, unknown}[],
  *   attributes: {attribute, average, lowest, highest, covered}[]}} Shares are
  *   fractions of the limit; the first faction listed dominates it
  */
@@ -33,17 +33,22 @@ export function limitStats(view, area) {
     const held = new Map();
     let contested = 0;
     let free = 0;
+    let unknown = 0;
     for (const i of inside) {
       const f = found.owner[i];
-      if (f < 0) free += 1;
-      else held.set(f, (held.get(f) ?? 0) + 1);
-      if (found.rivals[i] > 1) contested += 1;
+      if (f >= 0) held.set(f, (held.get(f) ?? 0) + 1);
+      else if (found.unknown[i]) unknown += 1;
+      else free += 1;
+      // Contested ground is told of where someone in sight contests it.
+      if (found.rivals[i] > 1 && found.max[i] > 0) contested += 1;
     }
     if (!held.size) return [];
     const shares = [...held]
       .sort((a, b) => b[1] - a[1])
       .map(([f, n]) => ({ faction: found.factions[f], share: n / inside.length }));
-    return [{ zone, shares, contested: contested / inside.length, free: free / inside.length }];
+    return [{
+      zone, shares, contested: contested / inside.length, free: free / inside.length, unknown: unknown / inside.length,
+    }];
   });
 
   const attributes = view.attributes.flatMap((attribute) => {

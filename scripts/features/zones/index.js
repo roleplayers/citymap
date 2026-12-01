@@ -88,11 +88,13 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
       const area = keptWithin(store.view.walls, s);
       return area ? [area.id, area.shapes] : null;
     });
-    // Shapes cannot show what barriers take away: such a zone is drawn on the grid.
+    // Shapes cannot show what barriers, or pins out of sight, take away: such a
+    // zone is drawn on the grid.
     const barriers = barriersFor(store.view.barriers, zone);
-    const gridded = zone.shading === "gradient" || barriers.length > 0;
+    const gridded = zone.shading === "gradient" || barriers.length > 0 || zone.veiled.length > 0;
     const colors = gridded ? store.view.factions.map((f) => [f.color, f.on]) : null;
-    const key = JSON.stringify([zone.mode, zone.overlap, zone.shading, bounds, seeds, walls, colors, barriers]);
+    const key = JSON.stringify(
+      [zone.mode, zone.overlap, zone.shading, zone.radius, bounds, seeds, zone.veiled, walls, colors, barriers]);
     const known = cache.get(zone.id);
     if (known?.key === key) return known;
     const made = {

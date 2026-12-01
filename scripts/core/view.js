@@ -126,7 +126,16 @@ export function buildView(present, user, filters = emptyFilters()) {
     }];
   });
   const defaults = { ...DEFAULTS, ...snapshot.defaults };
-  // A hidden seed is left out, so it does not shape what a player sees.
+  // The pins of a zone the user does not see. Unless the zone says otherwise they
+  // still shape the ground of those the user does see; only where they stand and
+  // how far they reach goes along.
+  const visible = new Set(places.map((place) => place.id));
+  const veiledIn = (zone) =>
+    user.isGM || zone.hiddenPins === "ignore"
+      ? []
+      : (snapshot.places ?? [])
+          .filter((p) => p.influence?.layer === zone.id && !visible.has(p.id))
+          .map((p) => ({ x: p.x, y: p.y, influence: p.influence }));
   const permittedZones = snapshot.definition.layers
     .filter((layer) => layer.kind === "influence" && allowed(layer, user));
   solo.zones = solos(filters, "zones", permittedZones.map((zone) => zone.id));
@@ -139,6 +148,7 @@ export function buildView(present, user, filters = emptyFilters()) {
       on: shows("zones", zone.id, hidden.has(zone.id)),
       opacity: filters.opacity?.[zone.id] ?? 1,
       seeds: places.filter((p) => p.influence?.layer === zone.id),
+      veiled: veiledIn(zone),
     }));
   const seeded = new Set(zones.flatMap((zone) => zone.seeds.map((p) => p.id)));
   const plain = places.filter((place) => !seeded.has(place.id));

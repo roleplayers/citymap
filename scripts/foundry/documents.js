@@ -52,6 +52,12 @@ export function createDocuments() {
       return may(page) && page.type === "text" ? { uuid: page.uuid, name: page.name } : { uuid: null, name: null };
     },
 
+    /** Ask before something that changes much; false if refused or closed. */
+    confirm: async (title, body) =>
+      !!(await foundry.applications.api.DialogV2.confirm({
+        window: { title }, content: `<p>${foundry.utils.escapeHTML(body)}</p>`, rejectClose: false,
+      })),
+
     async toggleSecret(uuid, change) {
       const page = await find(uuid);
       if (page?.isOwner) await page.update({ "text.content": change(page.text.content) });

@@ -11,7 +11,7 @@ import { addButton, legendRow } from "../../ui/legend.js";
 
 const PACE = 1800; // how long each turn shows while playing, in milliseconds
 
-export function turnsFeature({ t, store, shell, commands }) {
+export function turnsFeature({ t, store, shell, commands, documents }) {
   let timer = null;
 
   const shown = () => store.view?.turn?.id ?? null;
@@ -48,11 +48,24 @@ export function turnsFeature({ t, store, shell, commands }) {
     look(steps[0]);
   }
 
+  async function restore(turn) {
+    if (!(await documents.confirm(t("RestoreTurn"), t("RestoreBody", { name: turn.name })))) return;
+    shell.panel(null);
+    show(null);
+    if (await shell.run(() => commands.restoreTurn(turn.id))) {
+      shell.toast(t("Restored", { name: turn.name }), t("Undo"), () => shell.history.undo());
+    }
+  }
+
   function edit(turn) {
     const next = Math.max(0, ...store.snapshot.turns.map((item) => item.order)) + 1;
     shell.select(null);
     shell.panel(form({
       t,
+      extra: turn
+        ? el("div", { class: "cm-actions" },
+            button(t("RestoreTurn"), () => restore(turn), { class: "cm-data cm-restore" }))
+        : null,
       kicker: t("Turn"),
       title: turn ? turn.name : t("SaveTurn"),
       labels: { save: t("Save"), remove: t("Delete"), close: t("Close") },
