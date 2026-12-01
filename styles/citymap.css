@@ -150,6 +150,15 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 #citymap .cm-pair { display: grid; grid-template-columns: 1fr 1fr 128px auto; gap: 4px; align-items: center; padding: 3px 16px; }
 #citymap .cm-pair > .cm-field { grid-column: 1 / -1; padding: 0; }
 #citymap .cm-pair > em { font: normal 12px var(--cm-f-data); color: var(--cm-dim); }
+#citymap .cm-meter small { grid-column: 1 / -1; padding-top: 2px; font-size: 11px; color: var(--cm-dim); }
+#citymap fieldset.cm-carried { margin: 8px 0; padding: 0; border: 0; min-width: 0; }
+#citymap .cm-carried legend { padding: 0 16px; font: 400 12px var(--cm-f-head); letter-spacing: 2px; text-transform: uppercase; color: var(--cm-data); }
+#citymap .cm-value { margin-bottom: 4px; }
+#citymap .cm-value > .cm-line { justify-content: space-between; padding: 0 8px 0 16px; font-family: var(--cm-f-data); }
+#citymap .cm-value .cm-pair { grid-template-columns: 1fr 1fr; }
+#citymap .cm-values input, #citymap .cm-values select { height: 30px; margin: 0; padding: 3px 8px; background: var(--cm-panel-2); color: var(--cm-bright); border: 1px solid var(--cm-line); border-radius: 0; font: 13px var(--cm-f-data); }
+#citymap .cm-values .cm-pair > * { width: 100%; }
+#citymap .cm-values > select { display: block; width: calc(100% - 32px); margin: 4px 16px; }
 #citymap .cm-drop { margin: 6px 16px; padding: 10px; border: 1px dashed var(--cm-data); color: var(--cm-dim); }
 
 /* ---- the marker kept at the edge ---------------------------------- */

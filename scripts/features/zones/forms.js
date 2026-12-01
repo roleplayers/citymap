@@ -4,6 +4,7 @@ import { addItem, removeItem, updateItem } from "../../core/definition.js";
 import { MODES } from "../../core/geometry/influence.js";
 import { calibrate } from "../../core/scale.js";
 import { form } from "../../ui/form.js";
+import { valueField } from "../../ui/values.js";
 
 export function createForms({ t, store, shell, commands }) {
   const labels = () => ({ save: t("Save"), remove: t("Delete"), close: t("Close") });
@@ -17,10 +18,16 @@ export function createForms({ t, store, shell, commands }) {
   };
   const choice = (key, values) => [["", t("ModuleSetting")], ...values.map((v) => [v, t(`${key}.${v}`)])];
 
+  // The attributes a zone or a faction carries, saved with its form.
+  const carried = (kind, item) =>
+    valueField({ t, kind, attributes: store.view.attributes, values: item?.values, scale: store.view.scale });
+
   return {
     zone(zone) {
       const units = store.view.scale?.units;
+      const attributes = carried("zone", zone);
       open({
+        extra: attributes.node,
         kicker: t("Influence"),
         title: zone ? zone.name : t("NewZone"),
         fields: [
@@ -34,16 +41,19 @@ export function createForms({ t, store, shell, commands }) {
         remove: zone && !zone.seeds.length ? () => write((d) => removeItem(d, "layers", zone.id)) : null,
         save: (values) => {
           if (!values.name) return;
+          const data = { ...values, values: attributes.values() };
           write((d) => zone
-            ? updateItem(d, "layers", zone.id, values)
-            : addItem(d, "layers", { ...values, kind: "influence" }).definition);
+            ? updateItem(d, "layers", zone.id, data)
+            : addItem(d, "layers", { ...data, kind: "influence" }).definition);
         },
       });
     },
 
     faction(faction) {
       const used = faction && store.snapshot.places.some((p) => p.influence?.faction === faction.id);
+      const attributes = carried("faction", faction);
       open({
+        extra: attributes.node,
         kicker: t("Faction"),
         title: faction ? faction.name : t("NewFaction"),
         fields: [
@@ -53,7 +63,8 @@ export function createForms({ t, store, shell, commands }) {
         remove: faction && !used ? () => write((d) => removeItem(d, "factions", faction.id)) : null,
         save: (values) => {
           if (!values.name) return;
-          write((d) => faction ? updateItem(d, "factions", faction.id, values) : addItem(d, "factions", values).definition);
+          const data = { ...values, values: attributes.values() };
+          write((d) => faction ? updateItem(d, "factions", faction.id, data) : addItem(d, "factions", data).definition);
         },
       });
     },

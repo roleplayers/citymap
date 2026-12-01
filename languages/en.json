@@ -75,10 +75,32 @@
     "ThreeCorners": "A limit needs at least three corners",
     "RemoveCorner": "Remove corner",
     "SketchHint": "Click the corners. Enter or the first corner closes, Backspace removes the last, Esc cancels.",
-    "Heatmaps": "Heatmaps",
-    "Heatmap": "Heatmap",
-    "NewHeatmap": "New heatmap",
-    "EditHeatmap": "Edit this heatmap",
+    "Attributes": "Attributes",
+    "Attribute": "Attribute",
+    "NewAttribute": "New attribute",
+    "EditAttribute": "Edit this attribute",
+    "AddAttribute": "Add an attribute...",
+    "AttributeDefault": "Default",
+    "StartValue": "Starts at",
+    "DefaultReach": "How far a value goes",
+    "Combining": "Several on one spot",
+    "ValueMode": {
+      "inherit": "Inherit",
+      "set": "Set to",
+      "adjust": "Adjust by"
+    },
+    "Reach": {
+      "page": "Own page",
+      "radius": "Radius",
+      "limit": "Whole limit"
+    },
+    "Combine": {
+      "average": "Weighted average",
+      "strongest": "The strongest",
+      "sum": "Sum",
+      "highest": "The highest",
+      "lowest": "The lowest"
+    },
     "Lowest": "Lowest",
     "Highest": "Highest",
     "LowColour": "Low colour",

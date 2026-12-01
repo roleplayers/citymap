@@ -3,6 +3,7 @@
  * cannot disagree.
  */
 
+import { limitReadings } from "./attributes.js";
 import { sharedWith } from "./mine.js";
 
 export const emptyFilters = () => ({ hidden: [], opacity: {}, heat: null, places: true, mine: true, factions: [] });
@@ -15,7 +16,7 @@ const allowed = (item, user) => user.isGM || item.visible !== "gm";
  * @param {{definition: object, areas: object[], places?: object[], owners?: object[]}} snapshot
  * @param {{id?: string, isGM: boolean}} user
  * @param {object} filters - This user's choices
- * @returns The limit types and heatmaps the user may see with their state, and
+ * @returns The limit types and attributes the user may see with their state, and
  *   what to draw; `all` holds everything permitted, shown or not
  */
 export function buildView(snapshot, user, filters = emptyFilters()) {
@@ -37,7 +38,7 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
       const { opacity, labels } = byId.get(area.layer);
       return { ...area, opacity, labels };
     });
-  const heatmaps = (snapshot.definition.heatmaps ?? []).filter((h) => allowed(h, user));
+  const attributes = (snapshot.definition.attributes ?? []).filter((a) => allowed(a, user));
   const places = (snapshot.places ?? []).filter((place) => allowed(place, user));
   const defaults = { ...DEFAULTS, ...snapshot.defaults };
   // A hidden seed is left out, so it does not shape what a player sees.
@@ -55,11 +56,12 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
   const seeded = new Set(zones.flatMap((zone) => zone.seeds.map((p) => p.id)));
   const plain = places.filter((place) => !seeded.has(place.id));
   const shared = sharedWith(snapshot.owners ?? [], user);
-  return {
+  const view = {
     layers,
     areas,
-    heatmaps,
-    heat: heatmaps.find((h) => h.id === filters.heat) ?? null,
+    attributes,
+    // The attribute drawn as a heatmap.
+    heat: attributes.find((a) => a.id === filters.heat) ?? null,
     places: filters.places === false ? [] : plain,
     zones,
     factions: snapshot.definition.factions ?? [],
@@ -69,6 +71,11 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     all: { areas: known, places, pins: shared.pins },
     filters,
   };
+  if (view.heat) {
+    const readings = limitReadings(view, view.heat);
+    view.areas = areas.map((area) => ({ ...area, reading: readings.get(area.id) ?? null }));
+  }
+  return view;
 }
 
 /** Filters after a click on a limit type; `only` leaves that one alone on. */

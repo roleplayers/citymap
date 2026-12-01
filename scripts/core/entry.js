@@ -1,7 +1,9 @@
 /*
  * What a limit or a place holds beyond its shape: a description page, free
- * fields, links and heatmap values.
+ * fields, links and the attributes it carries.
  */
+
+import { normalizeValues } from "./attributes.js";
 
 export const LINK_TYPES = ["Actor", "JournalEntry", "JournalEntryPage", "Scene", "image"];
 
@@ -25,7 +27,7 @@ export function normalizeEntry(flags = {}) {
         // Who may travel through a scene link; null follows the world setting.
         travel: ["gm", "players"].includes(l.travel) ? l.travel : null,
       })),
-    values: { ...flags.values },
+    values: normalizeValues(flags.values),
   };
 }
 

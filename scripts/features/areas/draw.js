@@ -2,7 +2,7 @@
 
 import { count, midpoint, vertex } from "../../core/geometry/polygon.js";
 import { labelPoint, outline } from "../../core/geometry/shapes.js";
-import { heatColor, heatValue } from "../../core/heat.js";
+import { heatColor } from "../../core/heat.js";
 
 const hex = (color) => Number.parseInt(color.slice(1, 7), 16);
 const SIGNAL = 0xfcee0a;
@@ -37,7 +37,7 @@ export function drawAreas(surface, areas, { heat, hover, selected, edit, vertexI
     const isSelected = area.id === selected?.id;
     const isHover = area.id === hover;
     const shapes = isSelected ? selected.shapes : area.shapes;
-    const value = heat ? heatValue(area, heat.id) : null;
+    const value = heat ? area.reading ?? null : null;
     const color = hex(value === null ? area.color : heatColor(heat, value));
     const strong = isSelected || isHover;
     // Under a heatmap, a limit without a value steps back.

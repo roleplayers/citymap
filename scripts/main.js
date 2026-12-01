@@ -3,7 +3,7 @@
 import { createMapSurface } from "./canvas/layer.js";
 import { areasFeature } from "./features/areas/index.js";
 import { codexFeature } from "./features/codex/index.js";
-import { heatmapsFeature } from "./features/heatmaps/index.js";
+import { attributesFeature } from "./features/attributes/index.js";
 import { mineFeature } from "./features/mine/index.js";
 import { placesFeature } from "./features/places/index.js";
 import { zonesFeature } from "./features/zones/index.js";
@@ -101,7 +101,7 @@ Hooks.once("setup", () => {
   const parts = { t, store, shell, camera, surface, registry, commands, documents, user, apply, travel, travelDefault, sceneGrid };
 
   // The order decides who answers the pointer first: pins lie above limits.
-  for (const feature of [mineFeature, placesFeature, zonesFeature, areasFeature, heatmapsFeature, codexFeature]) {
+  for (const feature of [mineFeature, placesFeature, zonesFeature, areasFeature, attributesFeature, codexFeature]) {
     registry.add(feature(parts));
   }
 

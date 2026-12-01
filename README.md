@@ -24,7 +24,7 @@ scene up as a map.
 | Marker on the open place  | `G`                                      |
 | Legend, whole map, close  | `L`, `F`, `Esc` or `M`                   |
 
-## Limits and heatmaps (Gamemaster)
+## Limits (Gamemaster)
 
 A **limit** is any boundary: a district, a kingdom, a diocese, a biome. Limits
 belong to **limit types**, each switched on and off together.
@@ -42,10 +42,6 @@ Switch **Edit map** on:
 | Stop snapping to neighbours | Hold `Alt`                                      |
 | New place, move a place     | Right click, **New place here**; drag the pin   |
 | Undo                        | `Ctrl` + `Z`                                    |
-
-A **heatmap** is a number per limit shown as a colour scale: security, wealth,
-faith. Create it with the **+** beside **Heatmaps**, give each limit its value on its page, and
-click it in the legend. A new heatmap is the Gamemaster's until shared.
 
 ## Zones of influence
 
@@ -75,6 +71,36 @@ both colours, or left as colours only. The module settings give the default mode
 and overlap; a zone may set its own. A new zone is the Gamemaster's until shared,
 and a hidden pin does not shape what players see. Every player can switch zones
 and factions on and off.
+
+## Attributes
+
+An **attribute** is a number the map keeps: security, wealth, faith. Create it
+with the **+** beside **Attributes** (Edit map). A new attribute is the
+Gamemaster's until shared. Click it in the legend to draw it as a **heatmap**
+over the limits.
+
+Limits, zones, factions, places, influence pins and player pins each choose the
+attributes they carry, on their page or form:
+
+| Value     | Meaning                                  |
+| --------- | ---------------------------------------- |
+| Inherit   | Carried, and left as what is under it    |
+| Set to    | Replaces what is under it                |
+| Adjust by | Adds to it, or takes from it with a "−"  |
+
+The order, weakest first: **limits, influence** (zone, faction, pin), **places,
+player pins**. A page shows each value and where it comes from.
+
+An attribute defines, and a place or player pin may change:
+
+- **How far a value goes:** its own page only, a radius around it (needs the map
+  scale), or the whole limit holding it.
+- **Several on one spot** (influence pins too): weighted average, the strongest,
+  sum, the highest or the lowest. A nearer pin weighs more.
+
+A heatmap colours each limit with its own value and with what covers the whole of
+it. Values that cover only part of a limit show on the pages inside them, not
+yet on the map. A player's pin changes values only for those who see the pin.
 
 ## Pages
 

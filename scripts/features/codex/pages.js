@@ -1,11 +1,11 @@
 /* The reader's pages: the atlas, a limit, a place. */
 
 import { entryFor } from "../../core/entry.js";
-import { heatColor, heatValue, position } from "../../core/heat.js";
 import { createMentions } from "../../core/mentions.js";
 import { limitsAt, nearby, neighbours, placesIn } from "../../core/places.js";
 import { button, el } from "../../ui/dom.js";
 import { heading } from "../../ui/form.js";
+import { meters } from "../../ui/meters.js";
 import { linkSections, picture } from "./links.js";
 
 const section = (title, nodes) =>
@@ -65,16 +65,6 @@ export function createPages(context) {
     return holder;
   }
 
-  function heat(target, view) {
-    return view.heatmaps
-      .map((h) => ({ h, value: heatValue(target, h.id) }))
-      .filter(({ value }) => value !== null)
-      .map(({ h, value }) => el("div", { class: "cm-meter", "data-meter": h.id },
-        el("span", {}, h.name),
-        el("b", { style: `color:${heatColor(h, value)}` }, String(value)),
-        el("i", {}, el("s", { style: `width:${position(h, value) * 100}%;background:${heatColor(h, value)}` }))));
-  }
-
   const facts = (entry) =>
     entry.fields.length
       ? el("dl", {}, entry.fields.flatMap((f) => [el("dt", {}, f.label), el("dd", {}, f.value)]))
@@ -107,7 +97,8 @@ export function createPages(context) {
         el("div", { class: "cm-actions" }, actions),
         tools,
       ];
-      if (editing) return el("div", {}, body, description(target, view, true), editor);
+      const values = meters(view, target);
+      if (editing) return el("div", {}, body, values, description(target, view, true), editor);
 
       const inside = target.type === "limit" ? placesIn(target, plain(view.all.places)) : [];
       const around = target.type === "limit" ? neighbours(target, view.all.areas) : [];
@@ -121,7 +112,7 @@ export function createPages(context) {
                 ? el("span", { class: "cm-tag" }, `${zone.radiusPerPin && seed.radius ? seed.radius : zone.radius} ${view.scale.units}`)
                 : null)
           : null,
-        heat(target, view),
+        values,
         facts(entry),
         description(target, view, false),
         linkSections(entry.links, context),

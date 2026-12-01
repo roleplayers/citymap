@@ -25,9 +25,9 @@ export function heading(kicker, title) {
 
 /**
  * @param {{kicker, title, fields: object[], save, cancel, remove?, labels}} spec
- *   save receives the values by field name
+ *   save receives the values by field name; `extra` goes above the buttons
  */
-export function form({ kicker, title, fields, save, cancel, remove, labels }) {
+export function form({ kicker, title, fields, save, cancel, remove, labels, extra = null }) {
   const submit = (event) => {
     event.preventDefault();
     const values = {};
@@ -43,6 +43,7 @@ export function form({ kicker, title, fields, save, cancel, remove, labels }) {
     button("✕", cancel, { class: "cm-close", title: labels.close }),
     heading(kicker, title),
     fields.map((spec) => field(spec.label, control(spec))),
+    extra,
     el("div", { class: "cm-actions" },
       el("button", { type: "submit", class: "cm-btn cm-primary" }, labels.save),
       remove ? button(labels.remove, remove, { class: "cm-harm" }) : null));

@@ -1,5 +1,7 @@
 /* A user's own pins and waypoint on one map. */
 
+import { normalizeValues } from "./attributes.js";
+
 export const LIMIT = 100;
 export const ICONS = ["★", "⌂", "!", "$", "✚", "?"];
 export const SHARES = ["private", "party", "gm"];
@@ -17,6 +19,7 @@ export function normalizeMine(data) {
       color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : "#fcee0a",
       note: String(p.note ?? "").slice(0, 500),
       share: SHARES.includes(p.share) ? p.share : "private",
+      values: normalizeValues(p.values),
     }));
   const w = data?.waypoint;
   return {

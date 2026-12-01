@@ -3,6 +3,7 @@
 import { addLink } from "../../core/entry.js";
 import { button, el } from "../../ui/dom.js";
 import { field } from "../../ui/form.js";
+import { valueRows } from "../../ui/values.js";
 
 export function entryEditor(item, { t, view, shell, commands, documents, newId }) {
   const ref = { type: item.type, id: item.id };
@@ -59,18 +60,6 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
       })), { class: "cm-data" })),
   ];
 
-  /* heatmap values */
-  const values = item.type === "limit" && view.heatmaps.length
-    ? [
-        el("h3", {}, t("Heatmaps")),
-        ...view.heatmaps.map((h) => field(h.name, el("input", {
-          type: "number", step: "any", name: `heat-${h.id}`, value: item.values[h.id] ?? "", "data-base": String(item.values[h.id] ?? ""),
-          placeholder: `${h.min} – ${h.max}`,
-          onchange: (e) => update({ values: { [h.id]: e.target.value === "" ? null : Number(e.target.value) } }),
-        }))),
-      ]
-    : [];
-
   /* influence: a place becomes a seed by choosing a zone and a faction */
   const seed = item.influence;
   const zone = seed && view.zones.find((z) => z.id === seed.layer);
@@ -90,6 +79,17 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
               onchange: (e) => update({ influence: { ...seed, radius: Number(e.target.value) > 0 ? Number(e.target.value) : null } }),
             }))
           : null,
+      ]
+    : [];
+
+  const kind = item.type === "limit" ? "limit" : item.influence ? "seed" : "place";
+  const values = view.attributes.length
+    ? [
+        el("h3", {}, t("Attributes")),
+        valueRows({
+          t, kind, attributes: view.attributes, values: item.values, scale: view.scale,
+          change: (id, next) => update({ values: { [id]: next } }),
+        }),
       ]
     : [];
 

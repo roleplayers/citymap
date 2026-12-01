@@ -8,6 +8,8 @@ import { searchByName } from "../../core/view.js";
 import { button, el } from "../../ui/dom.js";
 import { form, heading } from "../../ui/form.js";
 import { legendRow } from "../../ui/legend.js";
+import { meters } from "../../ui/meters.js";
+import { valueField } from "../../ui/values.js";
 
 const REACH = 15;
 const hex = (color) => Number.parseInt(color.slice(1, 7), 16);
@@ -81,8 +83,13 @@ export function mineFeature({ t, store, shell, camera, surface, commands, user, 
   }
 
   /* ---- pages ------------------------------------------------------ */
+  const readings = (pin) => meters(store.view, { type: "pin", id: key(pin), x: pin.x, y: pin.y });
+
   function editor(pin, point) {
+    const attributes = valueField({ t, kind: "pin", attributes: store.view.attributes, values: pin?.values, scale: store.view.scale });
+    const known = pin && find(key({ owner: user().id, id: pin.id }));
     shell.panel(form({
+      extra: el("div", {}, known ? readings(known) : null, attributes.node),
       kicker: t("MyPin"),
       title: pin ? pin.name : t("NewPin"),
       labels: { save: t("Save"), remove: t("Delete"), close: t("Close") },
@@ -106,7 +113,7 @@ export function mineFeature({ t, store, shell, camera, surface, commands, user, 
         if (!values.name) return;
         if (!pin && own().pins.length >= LIMIT) return shell.toast(t("TooManyPins"));
         const id = pin?.id ?? foundry_id();
-        await save(savePin(own(), { id, x: Math.round(point.x), y: Math.round(point.y), ...values }));
+        await save(savePin(own(), { id, x: Math.round(point.x), y: Math.round(point.y), ...values, values: attributes.values() }));
         shell.select(null);
       },
     }));
@@ -121,6 +128,7 @@ export function mineFeature({ t, store, shell, camera, surface, commands, user, 
       button("✕", () => shell.select(null), { class: "cm-close", title: t("Close") }),
       heading(`${t("PinOf")} ${pin.ownerName}`, pin.name),
       el("p", { class: "cm-note" }, pin.note || t("NoNote")),
+      readings(pin),
       el("div", { class: "cm-actions" }, button(t("SetMarker"), () => setWaypoint(pin), { class: "cm-primary" }))));
   }
 

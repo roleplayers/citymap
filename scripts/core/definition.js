@@ -1,13 +1,14 @@
 /*
- * The map definition kept on a scene: its limit types, heatmaps, zones of
+ * The map definition kept on a scene: its limit types, attributes, zones of
  * influence, factions, scale and version. A limit type is a layer of kind
  * "areas"; a zone layer is one of kind "influence".
  */
 
+import { COMBINES, REACHES, normalizeValues } from "./attributes.js";
 import { MODES } from "./geometry/influence.js";
 import { normalizeScale } from "./scale.js";
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 export const defaultLayers = () => [
   { id: "limits", name: "Limits", kind: "areas", color: "#35d07f" },
@@ -17,12 +18,15 @@ export const createDefinition = () => ({
   version: VERSION,
   scale: null,
   layers: defaultLayers(),
-  heatmaps: [],
+  attributes: [],
   factions: [],
 });
 
 // One step per version: MIGRATIONS[n] turns version n into n + 1.
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // Heatmaps became attributes; a heatmap is now one way to draw one.
+  1: ({ heatmaps, ...data }) => ({ ...data, attributes: heatmaps ?? data.attributes ?? [] }),
+};
 
 const isColor = (value) => /^#[0-9a-f]{6}$/i.test(value ?? "");
 const colorOr = (value, fallback) => (isColor(value) ? value : fallback);
@@ -40,6 +44,7 @@ const normalizeZone = (layer) => ({
   radiusPerPin: layer.radiusPerPin !== false,
   // A new zone is the Gamemaster's until shared.
   visible: layer.visible === "all" ? "all" : "gm",
+  values: normalizeValues(layer.values),
 });
 
 const normalizeFaction = (faction) => ({
@@ -47,6 +52,7 @@ const normalizeFaction = (faction) => ({
   id: faction.id,
   name: String(faction.name || faction.id),
   color: colorOr(faction.color, "#ff2a6d"),
+  values: normalizeValues(faction.values),
 });
 
 const normalizeLayer = (layer) => layer.kind === "influence" ? normalizeZone(layer) : ({
@@ -60,20 +66,26 @@ const normalizeLayer = (layer) => layer.kind === "influence" ? normalizeZone(lay
   labels: layer.labels !== false,
 });
 
-function normalizeHeatmap(heatmap) {
-  const min = Number.isFinite(Number(heatmap.min)) ? Number(heatmap.min) : 0;
-  let max = Number.isFinite(Number(heatmap.max)) ? Number(heatmap.max) : 10;
+function normalizeAttribute(attribute) {
+  const min = Number.isFinite(Number(attribute.min)) ? Number(attribute.min) : 0;
+  let max = Number.isFinite(Number(attribute.max)) ? Number(attribute.max) : 10;
   if (max <= min) max = min + 1;
+  const base = attribute.base === "" || attribute.base === null || attribute.base === undefined ? NaN : Number(attribute.base);
   return {
-    ...heatmap,
-    id: heatmap.id,
-    name: String(heatmap.name || heatmap.id),
+    ...attribute,
+    id: attribute.id,
+    name: String(attribute.name || attribute.id),
     min,
     max,
-    from: colorOr(heatmap.from, "#2aa7d8"),
-    to: colorOr(heatmap.to, "#ff2a6d"),
-    // A heatmap is the Gamemaster's until shared.
-    visible: heatmap.visible === "all" ? "all" : "gm",
+    // What an adjustment starts from where nothing sets a value; null is the lowest.
+    base: Number.isFinite(base) ? base : null,
+    from: colorOr(attribute.from, "#2aa7d8"),
+    to: colorOr(attribute.to, "#ff2a6d"),
+    reach: REACHES.includes(attribute.reach) ? attribute.reach : "page",
+    radius: Number(attribute.radius) > 0 ? Number(attribute.radius) : 100,
+    combine: COMBINES.includes(attribute.combine) ? attribute.combine : "average",
+    // An attribute is the Gamemaster's until shared.
+    visible: attribute.visible === "all" ? "all" : "gm",
   };
 }
 
@@ -98,10 +110,12 @@ export function readDefinition(stored) {
     version += 1;
   }
   const layers = unique(Array.isArray(data.layers) ? data.layers : defaultLayers()).map(normalizeLayer);
-  const heatmaps = unique(Array.isArray(data.heatmaps) ? data.heatmaps : []).map(normalizeHeatmap);
+  const attributes = unique(Array.isArray(data.attributes) ? data.attributes : []).map(normalizeAttribute);
+  // Saving a flag merges it, so a migrated map keeps its old list in storage.
+  delete data.heatmaps;
   const factions = unique(Array.isArray(data.factions) ? data.factions : []).map(normalizeFaction);
   return {
-    definition: { ...data, version, scale: normalizeScale(data.scale), layers, heatmaps, factions },
+    definition: { ...data, version, scale: normalizeScale(data.scale), layers, attributes, factions },
     readOnly,
   };
 }
@@ -121,7 +135,7 @@ function freeId(list, name, fallback) {
   return id;
 }
 
-const NORMALIZE = { layers: normalizeLayer, heatmaps: normalizeHeatmap, factions: normalizeFaction };
+const NORMALIZE = { layers: normalizeLayer, attributes: normalizeAttribute, factions: normalizeFaction };
 
 /**
  * A definition with a new item, and the item made. A layer is a limit type
@@ -130,7 +144,7 @@ const NORMALIZE = { layers: normalizeLayer, heatmaps: normalizeHeatmap, factions
 export function addItem(definition, list, data) {
   const items = definition[list] ?? [];
   const kind = list === "layers" ? { kind: data.kind === "influence" ? "influence" : "areas" } : {};
-  const fallback = { layers: "type", heatmaps: "heatmap", factions: "faction" }[list];
+  const fallback = { layers: "type", attributes: "attribute", factions: "faction" }[list];
   const item = NORMALIZE[list]({ ...data, ...kind, id: freeId(items, data.name, fallback) });
   return { definition: { ...definition, [list]: [...items, item] }, item };
 }
