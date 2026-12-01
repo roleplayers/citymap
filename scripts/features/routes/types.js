@@ -2,6 +2,7 @@
 
 import { addItem, removeItem, updateItem } from "../../core/definition.js";
 import { setAll, toggleLayer } from "../../core/view.js";
+import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { form } from "../../ui/form.js";
 import { addButton, legendRow } from "../../ui/legend.js";
@@ -18,6 +19,7 @@ export function createTypes({ t, store, shell, commands, apply }) {
     const attributes = valueField({ t, kind: "routeType", attributes: store.view.attributes, values: type?.values, scale: store.view.scale });
     shell.select(null);
     shell.panel(form({
+      t,
       extra: attributes.node,
       kicker: t("RouteType"),
       title: type ? type.name : t("NewRouteType"),
@@ -26,7 +28,7 @@ export function createTypes({ t, store, shell, commands, apply }) {
         { name: "name", label: t("Name"), value: type?.name ?? "", suggestions: SUGGESTIONS.map((s) => t(`RouteSuggestion.${s}`)), required: true, maxLength: 60 },
         { name: "color", label: t("Colour"), type: "color", value: type?.color ?? "#ff8a1f" },
         { name: "dashed", label: t("DashedLine"), type: "checkbox", value: type?.dashed ?? false },
-        { name: "visible", label: t("VisibleTo"), value: type?.visible ?? "all", options: [["all", t("Everyone")], ["gm", t("GmOnlyChoice")]] },
+        { name: "visible", label: t("VisibleTo"), type: "audience", value: type?.visible ?? "all", players: store.view.players },
       ],
       cancel: () => shell.panel(null),
       remove: type && !used
@@ -51,7 +53,7 @@ export function createTypes({ t, store, shell, commands, apply }) {
       color: type.color,
       count: type.count,
       on: type.on,
-      extra: type.visible === "gm" ? t("GmOnly") : "",
+      extra: shell.canEdit() ? mark(t, type.visible) : "",
       data: { "data-route-type": type.id },
       onclick: (event) => apply(toggleLayer(store.filters, store.view.routeTypes, type.id, { only: event.altKey })),
     });

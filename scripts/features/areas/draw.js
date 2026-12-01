@@ -29,7 +29,7 @@ function fill(g, shapes, color, alpha) {
   if (open) g.endFill();
 }
 
-export function drawAreas(surface, areas, { heat, hover, selected, edit, vertexIndex, gmTag }) {
+export function drawAreas(surface, areas, { heat, hover, selected, edit, vertexIndex, tag }) {
   const g = surface.graphics("areas", 0);
   const labels = surface.labels("area-names", 5);
   const px = surface.pixels;
@@ -47,7 +47,7 @@ export function drawAreas(surface, areas, { heat, hover, selected, edit, vertexI
     const at = labelPoint(shapes);
     const named = strong || (area.labels !== false && canvas.stage.scale.x > 0.12);
     if (at && named) {
-      const name = `${area.name.toUpperCase()}${area.visible === "gm" ? ` ${gmTag}` : ""}`;
+      const name = [area.name.toUpperCase(), tag(area)].filter(Boolean).join(" ");
       surface.label(labels, name, at.x, at.y, { size: 13, color: isSelected ? "#fcee0a" : "#ffffff", font: "CM Tektur" });
     }
     // The name keeps its place: a value shows under it, and only for the limit

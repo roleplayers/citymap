@@ -5,6 +5,7 @@ import { areasFeature } from "./features/areas/index.js";
 import { codexFeature } from "./features/codex/index.js";
 import { attributesFeature } from "./features/attributes/index.js";
 import { mineFeature } from "./features/mine/index.js";
+import { permissionsFeature } from "./features/permissions/index.js";
 import { placesFeature } from "./features/places/index.js";
 import { routesFeature } from "./features/routes/index.js";
 import { zonesFeature } from "./features/zones/index.js";
@@ -103,7 +104,7 @@ Hooks.once("setup", () => {
 
   // The order decides who answers the pointer first: pins lie above routes, and
   // routes above limits.
-  for (const feature of [mineFeature, placesFeature, zonesFeature, routesFeature, areasFeature, attributesFeature, codexFeature]) {
+  for (const feature of [mineFeature, placesFeature, zonesFeature, routesFeature, areasFeature, attributesFeature, permissionsFeature, codexFeature]) {
     registry.add(feature(parts));
   }
 

@@ -6,6 +6,7 @@
 
 import { COMBINES, REACHES } from "../../core/attributes.js";
 import { addItem, removeItem, updateItem } from "../../core/definition.js";
+import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { form } from "../../ui/form.js";
 import { addButton, legendRow } from "../../ui/legend.js";
@@ -16,6 +17,7 @@ export function attributesFeature({ t, store, shell, commands, apply }) {
     const choices = (key, values) => values.map((v) => [v, t(`${key}.${v}`)]);
     shell.select(null);
     shell.panel(form({
+      t,
       kicker: t("Attribute"),
       title: attribute ? attribute.name : t("NewAttribute"),
       labels: { save: t("Save"), remove: t("Delete"), close: t("Close") },
@@ -30,7 +32,7 @@ export function attributesFeature({ t, store, shell, commands, apply }) {
         { name: "reach", label: t("DefaultReach"), value: attribute?.reach ?? "page", options: choices("Reach", REACHES) },
         { name: "radius", label: units ? `${t("Radius")} (${units})` : t("Radius"), type: "number", value: attribute?.radius ?? 100, min: 0.001, step: "any" },
         { name: "combine", label: t("Combining"), value: attribute?.combine ?? "average", options: choices("Combine", COMBINES) },
-        { name: "visible", label: t("VisibleTo"), value: attribute?.visible ?? "gm", options: [["gm", t("GmOnlyChoice")], ["all", t("Everyone")]] },
+        { name: "visible", label: t("VisibleTo"), type: "audience", value: attribute?.visible ?? "gm", players: store.view.players },
       ],
       cancel: () => shell.panel(null),
       remove: attribute && (async () => {
@@ -52,7 +54,7 @@ export function attributesFeature({ t, store, shell, commands, apply }) {
       name: attribute.name,
       color: attribute.to,
       on: active,
-      extra: attribute.visible === "gm" ? t("GmOnly") : "",
+      extra: shell.canEdit() ? mark(t, attribute.visible) : "",
       data: { "data-heat": attribute.id },
       onclick: () => apply({ ...store.filters, heat: active ? null : attribute.id }),
     });

@@ -10,7 +10,7 @@ export function createForms({ t, store, shell, commands }) {
   const labels = () => ({ save: t("Save"), remove: t("Delete"), close: t("Close") });
   const open = (spec) => {
     shell.select(null);
-    shell.panel(form({ labels: labels(), cancel: () => shell.panel(null), ...spec }));
+    shell.panel(form({ t, labels: labels(), cancel: () => shell.panel(null), ...spec }));
   };
   const write = (edit) => {
     shell.panel(null);
@@ -36,7 +36,7 @@ export function createForms({ t, store, shell, commands }) {
           { name: "radius", label: units ? `${t("Radius")} (${units})` : t("Radius"), type: "number", value: zone?.radius ?? 100, min: 0.01, step: "any" },
           { name: "radiusPerPin", label: t("RadiusPerPin"), type: "checkbox", value: zone?.radiusPerPin ?? true },
           { name: "overlap", label: t("Overlap"), value: zone?.own.overlap ?? "", options: choice("Overlaps", ["contested", "owner"]) },
-          { name: "visible", label: t("VisibleTo"), value: zone?.visible ?? "gm", options: [["gm", t("GmOnlyChoice")], ["all", t("Everyone")]] },
+          { name: "visible", label: t("VisibleTo"), type: "audience", value: zone?.visible ?? "gm", players: store.view.players },
         ],
         remove: zone && !zone.seeds.length ? () => write((d) => removeItem(d, "layers", zone.id)) : null,
         save: (values) => {
@@ -59,6 +59,7 @@ export function createForms({ t, store, shell, commands }) {
         fields: [
           { name: "name", label: t("Name"), value: faction?.name ?? "", required: true, maxLength: 60 },
           { name: "color", label: t("Colour"), type: "color", value: faction?.color ?? "#ff2a6d" },
+          { name: "visible", label: t("VisibleTo"), type: "audience", value: faction?.visible ?? "all", players: store.view.players },
         ],
         remove: faction && !used ? () => write((d) => removeItem(d, "factions", faction.id)) : null,
         save: (values) => {

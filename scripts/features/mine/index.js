@@ -1,6 +1,7 @@
 /*
- * Every user's own pins and waypoint. A pin can be shared with the party or with
- * the Gamemaster; the route planner will later start from the waypoint.
+ * Every user's own pins and waypoint. A pin can be shared with the Gamemaster,
+ * with chosen players or with all, within what the map allows; the Gamemaster
+ * sees every one. The route planner will later start from the waypoint.
  */
 
 import { ICONS, LIMIT, removePin, savePin } from "../../core/mine.js";
@@ -85,10 +86,24 @@ export function mineFeature({ t, store, shell, camera, surface, commands, user, 
   /* ---- pages ------------------------------------------------------ */
   const readings = (pin) => meters(store.view, { type: "pin", id: key(pin), x: pin.x, y: pin.y });
 
+  // The choices of sharing the map allows this user.
+  function sharing() {
+    const choices = [["private", t("Private")], ["gm", t("ShareGm")]];
+    if (store.view.may.share) choices.push(["party", t("Party")], ["chosen", t("ChosenPlayers")]);
+    return choices;
+  }
+
   function editor(pin, point) {
-    const attributes = valueField({ t, kind: "pin", attributes: store.view.attributes, values: pin?.values, scale: store.view.scale });
+    const { may, players } = store.view;
+    const attributes = valueField({
+      t, kind: "pin", attributes: may.values ? store.view.attributes : [], values: pin?.values, scale: store.view.scale,
+    });
+    // Sharing the map no longer allows reads as shared with the Gamemaster.
+    const shared = pin?.share ?? "private";
+    const share = !may.share && (shared === "party" || Array.isArray(shared)) ? "gm" : shared;
     const known = pin && find(key({ owner: user().id, id: pin.id }));
     shell.panel(form({
+      t,
       extra: el("div", {}, known ? readings(known) : null, attributes.node),
       kicker: t("MyPin"),
       title: pin ? pin.name : t("NewPin"),
@@ -98,7 +113,7 @@ export function mineFeature({ t, store, shell, camera, surface, commands, user, 
         { name: "icon", label: t("Icon"), value: pin?.icon ?? ICONS[0], options: ICONS.map((i) => [i, i]) },
         { name: "color", label: t("Colour"), type: "color", value: pin?.color ?? "#ff2a6d" },
         { name: "note", label: t("Note"), value: pin?.note ?? "", maxLength: 500 },
-        { name: "share", label: t("SharedWith"), value: pin?.share ?? "private", options: [["private", t("Private")], ["party", t("Party")], ["gm", t("GmOnlyChoice")]] },
+        { name: "share", label: t("SharedWith"), type: "audience", value: share, choices: sharing(), players: players.filter((p) => p.id !== user().id) },
       ],
       cancel: () => shell.select(null),
       remove: pin && (async () => {
@@ -113,7 +128,9 @@ export function mineFeature({ t, store, shell, camera, surface, commands, user, 
         if (!values.name) return;
         if (!pin && own().pins.length >= LIMIT) return shell.toast(t("TooManyPins"));
         const id = pin?.id ?? foundry_id();
-        await save(savePin(own(), { id, x: Math.round(point.x), y: Math.round(point.y), ...values, values: attributes.values() }));
+        // Where attributes are not the user's to give, those there stay stored.
+        const carried = may.values ? attributes.values() : own().pins.find((p) => p.id === id)?.values ?? {};
+        await save(savePin(own(), { id, x: Math.round(point.x), y: Math.round(point.y), ...values, values: carried }));
         shell.select(null);
       },
     }));
@@ -122,12 +139,15 @@ export function mineFeature({ t, store, shell, camera, surface, commands, user, 
   // Ids only need to differ among one user's pins.
   const foundry_id = () => `m${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
+  const shareName = (share) => t(`Share.${Array.isArray(share) ? "chosen" : share}`);
+
   function page(pin) {
     if (pin.own) return editor(pin, pin);
     shell.panel(el("div", {},
       button("✕", () => shell.select(null), { class: "cm-close", title: t("Close") }),
       heading(`${t("PinOf")} ${pin.ownerName}`, pin.name),
       el("p", { class: "cm-note" }, pin.note || t("NoNote")),
+      user().isGM ? el("p", { class: "cm-note cm-shared" }, `${t("SharedWith")}: ${shareName(pin.share)}`) : null,
       readings(pin),
       el("div", { class: "cm-actions" }, button(t("SetMarker"), () => setWaypoint(pin), { class: "cm-primary" }))));
   }
@@ -164,10 +184,12 @@ export function mineFeature({ t, store, shell, camera, surface, commands, user, 
       const mine = own();
       return [
         { label: t("SetMarker"), run: () => setWaypoint(world) },
-        { label: t("MyPinHere"), run: () => { shell.select(null); editor(null, world); } },
+        ...(store.view.may.pins ? [{ label: t("MyPinHere"), run: () => { shell.select(null); editor(null, world); } }] : []),
         ...(mine.waypoint
           ? [
-              { label: mine.waypoint.share ? t("KeepMarker") : t("ShareMarker"), run: () => save({ ...mine, waypoint: { ...mine.waypoint, share: !mine.waypoint.share } }) },
+              ...(store.view.may.share
+                ? [{ label: mine.waypoint.share ? t("KeepMarker") : t("ShareMarker"), run: () => save({ ...mine, waypoint: { ...mine.waypoint, share: !mine.waypoint.share } }) }]
+                : []),
               { label: t("RemoveMarker"), run: () => setWaypoint(null) },
             ]
           : []),
@@ -197,8 +219,18 @@ export function mineFeature({ t, store, shell, camera, surface, commands, user, 
           })),
           ...view.all.pins.filter((p) => p.own).map((pin) =>
             el("button", { type: "button", class: "cm-item", style: `--c:${pin.color}`, onclick: () => shell.select({ type: "mine", id: key(pin) }) },
-              el("i", {}), el("span", {}, pin.name), el("em", {}, t(`Share.${pin.share}`)))),
-          view.all.pins.some((p) => p.own) ? null : el("p", { class: "cm-note" }, t("NoPins")),
+              el("i", {}), el("span", {}, pin.name), el("em", {}, shareName(pin.share)))),
+          view.all.pins.some((p) => p.own) ? null : el("p", { class: "cm-note" }, t(view.may.pins ? "NoPins" : "PinsNotAllowed")),
+          // The Gamemaster sees private pins; their values count only when asked.
+          user().isGM
+            ? el("div", { class: "cm-layer" }, legendRow({
+                name: t("CountPrivate"),
+                color: "#ff2a6d",
+                on: view.filters.privatePins === true,
+                data: { "data-private": "true" },
+                onclick: () => apply({ ...store.filters, privatePins: !store.filters.privatePins }),
+              }))
+            : null,
         ],
       };
     },

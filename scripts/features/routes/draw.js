@@ -14,7 +14,7 @@ function trace(g, points) {
   for (let i = 2; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]);
 }
 
-export function drawRoutes(surface, routes, { heat, hover, selected, edit, corner, gmTag }) {
+export function drawRoutes(surface, routes, { heat, hover, selected, edit, corner, tag }) {
   const g = surface.graphics("routes", 4);
   const labels = surface.labels("route-names", 26);
   const px = surface.pixels;
@@ -40,7 +40,7 @@ export function drawRoutes(surface, routes, { heat, hover, selected, edit, corne
     for (const part of route.dashed ? dashes(points, px(12), px(9)) : [points]) trace(g, part);
     if (strong) {
       const at = pointAt(points, length(points) / 2);
-      const name = `${route.name.toUpperCase()}${route.visible === "gm" ? ` ${gmTag}` : ""}`;
+      const name = [route.name.toUpperCase(), tag(route)].filter(Boolean).join(" ");
       surface.label(labels, name, at.x, at.y - px(18), { size: 12, color: isSelected ? "#fcee0a" : "#ffffff", font: "CM Tektur" });
       if (value !== null) {
         surface.label(labels, String(value), at.x, at.y + px(18), { size: 13, color: heatColor(heat, value), font: "CM Tektur" });

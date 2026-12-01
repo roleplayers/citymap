@@ -1,5 +1,6 @@
 /* The reader's pages: the atlas, a limit, a route, a place. */
 
+import { restricted } from "../../core/audience.js";
 import { entryFor } from "../../core/entry.js";
 import { along, length } from "../../core/geometry/line.js";
 import { createMentions } from "../../core/mentions.js";
@@ -73,6 +74,12 @@ export function createPages(context) {
     return holder;
   }
 
+  // What the Gamemaster is told of an entry some players do not see.
+  function seenBy(visible, players) {
+    const names = players.filter((p) => Array.isArray(visible) && visible.includes(p.id)).map((p) => p.name);
+    return names.length ? t("SeenBy", { names: names.join(", ") }) : t("HiddenFromPlayers");
+  }
+
   const facts = (entry) =>
     entry.fields.length
       ? el("dl", {}, entry.fields.flatMap((f) => [el("dt", {}, f.label), el("dd", {}, f.value)]))
@@ -105,7 +112,9 @@ export function createPages(context) {
       const body = [
         hero && !editing ? picture(hero.path, hero.label, context.enlarge, "cm-hero") : null,
         head,
-        target.visible === "gm" ? el("p", { class: "cm-note" }, t("HiddenFromPlayers")) : null,
+        user().isGM && restricted(target.visible)
+          ? el("p", { class: "cm-note cm-seen-by" }, seenBy(target.visible, view.players))
+          : null,
         el("div", { class: "cm-actions" }, actions),
         tools,
         route && view.scale

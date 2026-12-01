@@ -7,6 +7,7 @@ import * as line from "../../core/geometry/line.js";
 import { bounds, count, insertVertex, moveVertex, nearest, translate, vertex } from "../../core/geometry/polygon.js";
 import { outline } from "../../core/geometry/shapes.js";
 import { searchByName } from "../../core/view.js";
+import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { drawRoutes, drawSketch } from "./draw.js";
 import { createTypes } from "./types.js";
@@ -141,7 +142,7 @@ export function routesFeature({ t, store, shell, camera, surface, commands, appl
 
   return {
     draw(view) {
-      drawRoutes(surface, view.routes, { heat: view.heat, hover, selected, edit: editing(), corner, gmTag: t("GmOnly") });
+      drawRoutes(surface, view.routes, { heat: view.heat, hover, selected, edit: editing(), corner, tag: (route) => (shell.canEdit() ? mark(t, route.visible) : "") });
       drawSketch(surface, sketch);
     },
     selected(page, { frame: move = true } = {}) {

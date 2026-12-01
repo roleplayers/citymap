@@ -1,6 +1,7 @@
 /* The editor of an entry: the same for limits, routes and places. */
 
 import { addLink } from "../../core/entry.js";
+import { audienceField, usual } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { field } from "../../ui/form.js";
 import { valueRows } from "../../ui/values.js";
@@ -8,7 +9,8 @@ import { valueRows } from "../../ui/values.js";
 export function entryEditor(item, { t, view, shell, commands, documents, newId }) {
   const ref = { type: item.type, id: item.id };
   const update = (changes) => shell.run(() => commands.update(ref, changes));
-  const visibility = () => [["all", t("Everyone")], ["gm", t("GmOnlyChoice")]];
+  const audience = (name, value, change, choices) =>
+    audienceField({ t, name, value, players: view.players, change, choices });
   const select = (value, options, change, props = {}) =>
     el("select", { ...props, onchange: (e) => change(e.target.value) },
       options.map(([id, text]) => el("option", { value: id, selected: id === value }, text)));
@@ -26,7 +28,8 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
     item.type === "route" && item.own
       ? el("div", { class: "cm-actions" }, button(t("TypeColour"), () => update({ color: null }), { class: "cm-type-colour" }))
       : null,
-    field(t("VisibleTo"), select(item.visible, visibility(), (visible) => update({ visible }), { name: "visible" })),
+    el("div", { class: "cm-field" }, el("span", {}, t("VisibleTo")),
+      audience("visible", item.visible, (visible) => update({ visible }))),
   ];
 
   /* free fields */
@@ -36,7 +39,7 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
     ...item.fields.map((f, i) => el("div", { class: "cm-pair", "data-field": String(i) },
       input(f.label, (label) => label && setField(i, { label }), { name: "field-label", "aria-label": t("Label") }),
       input(f.value, (value) => setField(i, { value }), { name: "field-value", "aria-label": t("Value") }),
-      select(f.visible, visibility(), (visible) => setField(i, { visible }), { name: "field-visible" }),
+      audience("field-visible", f.visible, (visible) => setField(i, { visible })),
       button("✕", () => update({ fields: item.fields.filter((_, j) => j !== i) }), { class: "cm-icon", title: t("Remove") }))),
     el("div", { class: "cm-actions" }, button(t("AddFact"), () =>
       update({ fields: [...item.fields, { label: t("Fact"), value: "", visible: "all" }] }), { class: "cm-add-fact" })),
@@ -49,11 +52,12 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
     ...item.links.map((link) => el("div", { class: "cm-pair", "data-edit-link": link.id },
       el("em", {}, t(`LinkType.${link.type}`)),
       input(link.label, (label) => label && setLink(link.id, { label }), { name: "link-label", "aria-label": t("Label") }),
-      select(link.visible, visibility(), (visible) => setLink(link.id, { visible }), { name: "link-visible" }),
+      audience("link-visible", link.visible, (visible) => setLink(link.id, { visible })),
       button("✕", () => update({ links: item.links.filter((l) => l.id !== link.id) }), { class: "cm-icon", title: t("Remove") }),
       link.type === "Scene"
-        ? field(t("WhoTravels"), select(link.travel ?? "", [["", t("WorldDefault")], ["gm", t("GmOnlyChoice")], ["players", t("Players")]],
-            (travel) => setLink(link.id, { travel: travel || null }), { name: "link-travel" }))
+        ? el("div", { class: "cm-field" }, el("span", {}, t("WhoTravels")),
+            audience("link-travel", link.travel ?? "", (travel) => setLink(link.id, { travel: travel === "" ? null : travel }),
+              [["", t("WorldDefault")], ["gm", t("GmOnlyChoice")], ["players", t("Players")], usual(t)[2]]))
         : null)),
     el("p", { class: "cm-drop" }, t("DropHint")),
     el("div", { class: "cm-actions" }, button(t("AddPicture"), () => documents.pickImage((path) =>

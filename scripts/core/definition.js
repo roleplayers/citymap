@@ -5,6 +5,7 @@
  */
 
 import { COMBINES, REACHES, normalizeValues } from "./attributes.js";
+import { normalizeAudience, normalizePermissions } from "./audience.js";
 import { MODES } from "./geometry/influence.js";
 import { normalizeScale } from "./scale.js";
 
@@ -20,6 +21,7 @@ export const createDefinition = () => ({
   layers: defaultLayers(),
   attributes: [],
   factions: [],
+  permissions: normalizePermissions(),
 });
 
 // One step per version: MIGRATIONS[n] turns version n into n + 1.
@@ -30,7 +32,6 @@ const MIGRATIONS = {
 
 const isColor = (value) => /^#[0-9a-f]{6}$/i.test(value ?? "");
 const colorOr = (value, fallback) => (isColor(value) ? value : fallback);
-const visibility = (value) => (value === "gm" ? "gm" : "all");
 
 const normalizeZone = (layer) => ({
   ...layer,
@@ -43,7 +44,7 @@ const normalizeZone = (layer) => ({
   radius: Number(layer.radius) > 0 ? Number(layer.radius) : 100,
   radiusPerPin: layer.radiusPerPin !== false,
   // A new zone is the Gamemaster's until shared.
-  visible: layer.visible === "all" ? "all" : "gm",
+  visible: normalizeAudience(layer.visible, "gm"),
   values: normalizeValues(layer.values),
 });
 
@@ -52,6 +53,7 @@ const normalizeFaction = (faction) => ({
   id: faction.id,
   name: String(faction.name || faction.id),
   color: colorOr(faction.color, "#ff2a6d"),
+  visible: normalizeAudience(faction.visible),
   values: normalizeValues(faction.values),
 });
 
@@ -61,7 +63,7 @@ const normalizeRouteType = (layer) => ({
   name: String(layer.name || layer.id),
   kind: "lines",
   color: colorOr(layer.color, "#ff8a1f"),
-  visible: visibility(layer.visible),
+  visible: normalizeAudience(layer.visible),
   dashed: layer.dashed === true,
   // What every route of the type carries, under what each carries itself.
   values: normalizeValues(layer.values),
@@ -73,7 +75,7 @@ const normalizeArea = (layer) => ({
   name: String(layer.name || layer.id),
   kind: layer.kind || "areas",
   color: colorOr(layer.color, "#00f0ff"),
-  visible: visibility(layer.visible),
+  visible: normalizeAudience(layer.visible),
   // False for maps with printed names: ours then show on hover and selection.
   labels: layer.labels !== false,
 });
@@ -100,7 +102,7 @@ function normalizeAttribute(attribute) {
     radius: Number(attribute.radius) > 0 ? Number(attribute.radius) : 100,
     combine: COMBINES.includes(attribute.combine) ? attribute.combine : "average",
     // An attribute is the Gamemaster's until shared.
-    visible: attribute.visible === "all" ? "all" : "gm",
+    visible: normalizeAudience(attribute.visible, "gm"),
   };
 }
 
@@ -130,7 +132,10 @@ export function readDefinition(stored) {
   delete data.heatmaps;
   const factions = unique(Array.isArray(data.factions) ? data.factions : []).map(normalizeFaction);
   return {
-    definition: { ...data, version, scale: normalizeScale(data.scale), layers, attributes, factions },
+    definition: {
+      ...data, version, scale: normalizeScale(data.scale), layers, attributes, factions,
+      permissions: normalizePermissions(data.permissions),
+    },
     readOnly,
   };
 }

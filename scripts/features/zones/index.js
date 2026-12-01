@@ -4,6 +4,7 @@
  * stored.
  */
 
+import { restricted } from "../../core/audience.js";
 import { cells, contested, reach } from "../../core/geometry/influence.js";
 import { fromGrid } from "../../core/scale.js";
 import { searchByName } from "../../core/view.js";
@@ -81,6 +82,8 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, apply
         color: colorOf(seed.influence.faction),
         chosen,
         strong,
+        // A wider ring tells the Gamemaster that some players do not see it.
+        hidden: shell.canEdit() && restricted(seed.visible),
         radius: zone.mode === "voronoi" ? 0 : reach(zone, seed.influence, view.scale),
       });
       if (chosen || strong) {

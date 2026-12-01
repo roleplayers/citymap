@@ -23,6 +23,20 @@
     "GmOnly": "(GM)",
     "GmOnlyChoice": "Gamemaster only",
     "Everyone": "Everyone",
+    "ChosenPlayers": "Chosen players",
+    "NoPlayersYet": "No players yet",
+    "SomeOnly": "(some)",
+    "SeenBy": "Seen by: {names}",
+    "ShareGm": "The Gamemaster",
+    "Permissions": "Permissions",
+    "PlayersMay": "What players may do",
+    "Permission": {
+      "pins": "Make pins",
+      "share": "Share pins",
+      "values": "Pin values"
+    },
+    "CountPrivate": "Count private pins",
+    "PinsNotAllowed": "Pins of your own are not open to you on this map.",
     "Players": "Players too",
     "EditMap": "Edit map",
     "Atlas": "Atlas",
@@ -122,9 +136,10 @@
     "Note": "Note",
     "NoNote": "No note.",
     "SharedWith": "Shared with",
-    "Private": "Only me",
+    "Private": "Only me (GM sees it)",
     "Party": "The party",
     "Share": {
+      "chosen": "chosen",
       "private": "only me",
       "party": "party",
       "gm": "GM"

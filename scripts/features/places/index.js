@@ -1,5 +1,6 @@
 /* Places: pins on the map, gathered when seen from far, moved in edit mode. */
 
+import { restricted } from "../../core/audience.js";
 import { cluster } from "../../core/places.js";
 import { searchByName } from "../../core/view.js";
 import { el } from "../../ui/dom.js";
@@ -62,8 +63,8 @@ export function placesFeature({ t, store, shell, camera, surface, commands, appl
       g.beginFill(hex(place.color), 1);
       diamond(g, x, y, px(strong ? 13 : 9));
       g.endFill();
-      // A white ring marks what players do not see.
-      if (place.visible === "gm") {
+      // A white ring tells the Gamemaster that some players do not see it.
+      if (shell.canEdit() && restricted(place.visible)) {
         g.lineStyle(px(1), 0xffffff, 0.8);
         g.drawCircle(x, y, px(15));
       }

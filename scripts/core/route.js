@@ -3,6 +3,7 @@
  * and the attributes it carries.
  */
 
+import { normalizeAudience } from "./audience.js";
 import { normalizeEntry } from "./entry.js";
 
 const isColor = (value) => /^#[0-9a-f]{6}$/i.test(value ?? "");
@@ -18,7 +19,7 @@ export function normalizeRoute(id, data) {
     // Null follows the route type.
     color: isColor(data.color) ? data.color : null,
     layer: String(data.layer),
-    visible: data.visible === "all" ? "all" : "gm",
+    visible: normalizeAudience(data.visible, "gm"),
     points,
     ...normalizeEntry(data),
   };

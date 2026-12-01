@@ -7,6 +7,7 @@ import * as polygon from "../../core/geometry/polygon.js";
 import { areaBounds, areaContains, toPolygons } from "../../core/geometry/shapes.js";
 import { limitsAt } from "../../core/places.js";
 import { searchByName } from "../../core/view.js";
+import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { drawAreas, drawSketch } from "./draw.js";
 import { handleAt, snap } from "./handles.js";
@@ -120,7 +121,7 @@ export function areasFeature({ t, store, shell, camera, surface, commands, apply
 
   return {
     draw(view) {
-      drawAreas(surface, view.areas, { heat: view.heat, hover, selected, edit: editing(), vertexIndex: corner, gmTag: t("GmOnly") });
+      drawAreas(surface, view.areas, { heat: view.heat, hover, selected, edit: editing(), vertexIndex: corner, tag: (area) => (shell.canEdit() ? mark(t, area.visible) : "") });
       drawSketch(surface, sketch);
     },
     selected(route, { frame: move = true } = {}) {

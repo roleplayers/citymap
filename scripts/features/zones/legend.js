@@ -1,6 +1,7 @@
 /* Zones, factions and the scale in the legend. */
 
 import { toggleFaction, toggleLayer } from "../../core/view.js";
+import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { addButton, legendRow } from "../../ui/legend.js";
 
@@ -13,6 +14,7 @@ export function zonesLegend({ t, store, shell, apply, forms, place, placing, mea
         name: faction.name,
         color: faction.color,
         count,
+        extra: shell.canEdit() ? mark(t, faction.visible) : "",
         on: !(view.filters.factions ?? []).includes(faction.id),
         data: { "data-faction": faction.id },
         onclick: () => apply(toggleFaction(store.filters, faction.id)),
@@ -36,7 +38,7 @@ export function zonesLegend({ t, store, shell, apply, forms, place, placing, mea
           color: "#ff2a6d",
           count: zone.seeds.length,
           on: zone.on,
-          extra: zone.visible === "gm" ? t("GmOnly") : "",
+          extra: shell.canEdit() ? mark(t, zone.visible) : "",
           data: { "data-influence": zone.id },
           onclick: (event) => apply(toggleLayer(store.filters, view.zones, zone.id, { only: event.altKey })),
         }),

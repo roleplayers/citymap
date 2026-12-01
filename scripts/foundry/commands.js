@@ -3,6 +3,7 @@
  * that takes the change back.
  */
 
+import { normalizeAudience } from "../core/audience.js";
 import { createDefinition, readDefinition } from "../core/definition.js";
 import { ID } from "./settings.js";
 
@@ -55,15 +56,25 @@ const regionData = ({ name, color, layer, visible = "all", shapes }) => ({
   flags: { [ID]: { layer, visible } },
 });
 
-const ownership = (visible) => ({
-  default: visible === "all" ? CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER : CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE,
-});
+// The ownership of a journal that those who may see its entry can read.
+function ownership(visible) {
+  const { OBSERVER, NONE } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+  const who = normalizeAudience(visible);
+  return {
+    default: who === "all" ? OBSERVER : NONE,
+    ...Object.fromEntries((Array.isArray(who) ? who : []).map((id) => [id, OBSERVER])),
+  };
+}
 
 /** Journals the module made follow the visibility of their limit or place. */
 async function followVisibility(document, visible) {
   const uuid = document.flags[ID]?.page;
   const page = uuid ? await fromUuid(uuid) : null;
-  if (page?.parent?.flags?.[ID]?.owned) await page.parent.update({ ownership: ownership(visible) });
+  const entry = page?.parent;
+  if (!entry?.flags?.[ID]?.owned) return;
+  // The whole table is replaced, so that a player taken off the list loses it.
+  const kept = Object.fromEntries(Object.entries(entry.ownership).filter(([id]) => game.users.get(id)?.isGM));
+  await entry.update({ ownership: { ...kept, ...ownership(visible) } }, { diff: false, recursive: false });
 }
 
 async function folder() {
@@ -161,7 +172,7 @@ export function createCommands() {
       const existing = document.flags[ID]?.page;
       if (existing && (await fromUuid(existing))) return existing;
       const name = document.name ?? document.text;
-      const visible = document.flags[ID]?.visible === "gm" ? "gm" : "all";
+      const visible = document.flags[ID]?.visible;
       const entry = await JournalEntry.create({
         name,
         folder: (await folder()).id,

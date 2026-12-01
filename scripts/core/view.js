@@ -4,13 +4,16 @@
  */
 
 import { limitReadings, routeReadings } from "./attributes.js";
+import { PERMISSIONS, includes, normalizePermissions } from "./audience.js";
 import { sharedWith } from "./mine.js";
 
-export const emptyFilters = () => ({ hidden: [], opacity: {}, heat: null, places: true, mine: true, factions: [] });
+export const emptyFilters = () => ({
+  hidden: [], opacity: {}, heat: null, places: true, mine: true, factions: [], privatePins: false,
+});
 
 export const DEFAULTS = { mode: "both", overlap: "contested" };
 
-const allowed = (item, user) => user.isGM || item.visible !== "gm";
+const allowed = (item, user) => includes(item.visible, user);
 
 /**
  * @param {{definition: object, areas: object[], routes?: object[], places?: object[], owners?: object[]}} snapshot
@@ -48,7 +51,15 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
       return { ...area, opacity, labels };
     });
   const attributes = (snapshot.definition.attributes ?? []).filter((a) => allowed(a, user));
-  const places = (snapshot.places ?? []).filter((place) => allowed(place, user));
+  // A seed of a zone or a faction the user may not see is no place of theirs.
+  const hiddenZones = new Set(
+    snapshot.definition.layers.filter((l) => l.kind === "influence" && !allowed(l, user)).map((l) => l.id));
+  const factions = (snapshot.definition.factions ?? []).filter((f) => allowed(f, user));
+  const hiddenFactions = new Set(
+    (snapshot.definition.factions ?? []).filter((f) => !allowed(f, user)).map((f) => f.id));
+  const places = (snapshot.places ?? []).filter((place) =>
+    allowed(place, user)
+    && !(place.influence && (hiddenZones.has(place.influence.layer) || hiddenFactions.has(place.influence.faction))));
   const defaults = { ...DEFAULTS, ...snapshot.defaults };
   // A hidden seed is left out, so it does not shape what a player sees.
   const zones = snapshot.definition.layers
@@ -64,7 +75,9 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     }));
   const seeded = new Set(zones.flatMap((zone) => zone.seeds.map((p) => p.id)));
   const plain = places.filter((place) => !seeded.has(place.id));
-  const shared = sharedWith(snapshot.owners ?? [], user);
+  const permissions = snapshot.definition.permissions ?? normalizePermissions();
+  const owners = snapshot.owners ?? [];
+  const shared = sharedWith(owners, user, { permissions, countPrivate: filters.privatePins === true });
   const view = {
     layers,
     areas,
@@ -75,7 +88,10 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     heat: attributes.find((a) => a.id === filters.heat) ?? null,
     places: filters.places === false ? [] : plain,
     zones,
-    factions: snapshot.definition.factions ?? [],
+    factions,
+    // Whom a choice of players offers, and what this user may do with pins.
+    players: owners.filter((o) => !o.isGM).map(({ id, name }) => ({ id, name })),
+    may: Object.fromEntries(PERMISSIONS.map((name) => [name, includes(permissions[name], user)])),
     scale: snapshot.definition.scale ?? null,
     pins: filters.mine === false ? [] : shared.pins,
     waypoints: shared.waypoints,

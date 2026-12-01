@@ -2,6 +2,7 @@
 
 import { addItem, removeItem, updateItem } from "../../core/definition.js";
 import { setAll, toggleLayer } from "../../core/view.js";
+import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 import { form } from "../../ui/form.js";
 import { addButton, legendRow } from "../../ui/legend.js";
@@ -14,13 +15,14 @@ export function createTypes({ t, store, shell, commands, apply }) {
     const count = type ? store.snapshot.areas.filter((a) => a.layer === type.id).length : 0;
     shell.select(null);
     shell.panel(form({
+      t,
       kicker: t("LimitType"),
       title: type ? type.name : t("NewType"),
       labels: { save: t("Save"), remove: t("Delete"), close: t("Close") },
       fields: [
         { name: "name", label: t("Name"), value: type?.name ?? "", suggestions: SUGGESTIONS.map((s) => t(`Suggestion.${s}`)), required: true, maxLength: 60 },
         { name: "color", label: t("Colour"), type: "color", value: type?.color ?? "#00f0ff" },
-        { name: "visible", label: t("VisibleTo"), value: type?.visible ?? "all", options: [["all", t("Everyone")], ["gm", t("GmOnlyChoice")]] },
+        { name: "visible", label: t("VisibleTo"), type: "audience", value: type?.visible ?? "all", players: store.view.players },
         { name: "labels", label: t("ShowNames"), type: "checkbox", value: type?.labels ?? true },
       ],
       cancel: () => shell.panel(null),
@@ -45,7 +47,7 @@ export function createTypes({ t, store, shell, commands, apply }) {
       color: layer.color,
       count: layer.count,
       on: layer.on,
-      extra: layer.visible === "gm" ? t("GmOnly") : "",
+      extra: shell.canEdit() ? mark(t, layer.visible) : "",
       data: { "data-layer": layer.id },
       onclick: (event) => apply(toggleLayer(store.filters, store.view.layers, layer.id, { only: event.altKey })),
     });

@@ -147,7 +147,7 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 #citymap .cm-editor input, #citymap .cm-editor select { width: 100%; height: 30px; margin: 0; padding: 3px 8px; background: var(--cm-panel-2); color: var(--cm-bright); border: 1px solid var(--cm-line); border-radius: 0; font: 13px var(--cm-f-data); }
 #citymap .cm-editor input[type="color"] { width: 72px; padding: 2px; }
 #citymap .cm-editor option { background: var(--cm-panel-2); color: var(--cm-bright); }
-#citymap .cm-pair { display: grid; grid-template-columns: 1fr 1fr 128px auto; gap: 4px; align-items: center; padding: 3px 16px; }
+#citymap .cm-pair { display: grid; grid-template-columns: 1fr 1fr 148px auto; gap: 4px; align-items: center; padding: 3px 16px; }
 #citymap .cm-pair > .cm-field { grid-column: 1 / -1; padding: 0; }
 #citymap .cm-pair > em { font: normal 12px var(--cm-f-data); color: var(--cm-dim); }
 #citymap .cm-meter small { grid-column: 1 / -1; padding-top: 2px; font-size: 11px; color: var(--cm-dim); }
@@ -160,6 +160,19 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 #citymap .cm-values .cm-pair > * { width: 100%; }
 #citymap .cm-values > select { display: block; width: calc(100% - 32px); margin: 4px 16px; }
 #citymap .cm-drop { margin: 6px 16px; padding: 10px; border: 1px dashed var(--cm-data); color: var(--cm-dim); }
+
+/* ---- who may -------------------------------------------------------- */
+#citymap .cm-audience { display: grid; gap: 3px; min-width: 0; align-self: start; }
+#citymap .cm-audience select { width: 100%; height: 30px; margin: 0; padding: 3px 8px; background: var(--cm-panel-2); color: var(--cm-bright); border: 1px solid var(--cm-line); border-radius: 0; font: 13px var(--cm-f-data); }
+#citymap .cm-audience option { background: var(--cm-panel-2); color: var(--cm-bright); }
+#citymap .cm-audience label { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; cursor: pointer; }
+/* The browser's own box: Foundry draws one over inputs of its own windows. */
+#citymap .cm-audience label input { appearance: auto; flex: none; position: static; width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--cm-signal); }
+#citymap .cm-audience label input::before, #citymap .cm-audience label input::after { content: none; }
+#citymap .cm-field:has(> .cm-audience), #citymap .cm-pair:has(> .cm-audience) { align-items: start; }
+#citymap .cm-field:has(> .cm-audience) > span, #citymap .cm-pair:has(> .cm-audience) > em { line-height: 30px; }
+#citymap .cm-audience label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--cm-f-body); color: var(--cm-text); }
+#citymap .cm-audience small { color: var(--cm-dim); }
 
 /* ---- the marker kept at the edge ---------------------------------- */
 #citymap .cm-markers { position: absolute; inset: 0; }

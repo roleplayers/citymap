@@ -4,6 +4,7 @@
  * documents onto them.
  */
 
+import { restricted } from "../../core/audience.js";
 import { addLink, linkFrom } from "../../core/entry.js";
 import { closest, length, pointAt } from "../../core/geometry/line.js";
 import { labelPoint } from "../../core/geometry/shapes.js";
@@ -88,7 +89,7 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
             canEdit() && !shell.state.edit
               ? button(editing ? t("Done") : t("EditEntry"), () => { editing = !editing; render(); }, { class: "cm-data cm-edit-entry" })
               : null,
-            canEdit() && target.visible === "gm"
+            canEdit() && restricted(target.visible)
               ? button(t("Reveal"), () => shell.run(() => commands.update(route, { visible: "all" })), { class: "cm-data cm-reveal" })
               : null,
             inEdit

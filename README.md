@@ -124,7 +124,7 @@ along it** or **Limits it crosses**.
 An attribute defines, and a place or player pin may change:
 
 - **How far a value goes:** its own page only, a radius around it (needs the map
-  scale), or the whole limit holding it.
+  scale), or the whole limit holding it: of each limit type, the smallest one.
 - **Several on one spot** (influence pins too): weighted average, the strongest,
   sum, the highest or the lowest. A nearer pin weighs more.
 
@@ -140,21 +140,38 @@ Every limit and place has a page. **Edit entry** opens its editor:
 - **Facts:** free label and value pairs.
 - **Links:** drag actors, journals or scenes onto the page or onto the map (open
   the **Sidebar** to reach them). Add pictures with **Add picture**.
-- **Visibility:** each page, fact and link is for everyone or the Gamemaster.
-  New places and new links start hidden. **Reveal to players** opens a page and
-  its description.
+- **Visibility:** each page, fact and link is for everyone, the Gamemaster or
+  chosen players. New places and new links start hidden. **Reveal to players**
+  opens a page and its description to all.
 
 A scene link has **Travel**. Who may use it is a world setting, which each link
-may override; the scene must also be one the player may view. **Bring players**
-takes the connected players there. `M` on that scene leads back to the map.
+may override, with chosen players too; the scene must also be one the player may
+view. **Bring players** takes the connected players there. `M` on that scene
+leads back to the map.
 
 Places that fall inside a limit are listed on its page.
 
+## Who sees what
+
+Limit types, limits, route types, routes, zones, factions, places, attributes,
+descriptions, facts and links each have **Visible to**: everyone, the
+Gamemaster, or **chosen players**. The Gamemaster sees everything, marked "(GM)"
+or "(some)" where players are left out. The pins of a hidden zone or faction are
+hidden too, and do not shape the territory a player sees. A description's journal
+follows the visibility of its page.
+
+Under **Edit map**, **What players may do** sets, for this map, who may make pins
+of their own, share them and give them attribute values.
+
 ## Own pins
 
-Pins and one marker per user, private by default, shareable with the party or the
-Gamemaster. Foundry sends world data to every client: "private" and "hidden" are
-interface rules, not protection against someone who inspects their browser.
+Pins and one marker per user. A pin is private, or shared with the Gamemaster,
+with chosen players or with the party. The **Gamemaster sees every pin and
+marker**. The values of a private pin stay out of the Gamemaster's map until
+**Count private pins** is switched on.
+
+Foundry sends world data to every client: "private" and "hidden" are interface
+rules, not protection against someone who inspects their browser.
 
 ## Data
 

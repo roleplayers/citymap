@@ -4,17 +4,20 @@
  */
 
 import { normalizeValues } from "./attributes.js";
+import { includes, normalizeAudience } from "./audience.js";
 
 export const LINK_TYPES = ["Actor", "JournalEntry", "JournalEntryPage", "Scene", "image"];
 
-const visibility = (value) => (value === "gm" ? "gm" : "all");
+// Who may travel through a scene link; null follows the world setting.
+const travel = (value) =>
+  Array.isArray(value) ? normalizeAudience(value) : ["gm", "players"].includes(value) ? value : null;
 
 export function normalizeEntry(flags = {}) {
   return {
     page: typeof flags.page === "string" ? flags.page : null,
     fields: (Array.isArray(flags.fields) ? flags.fields : [])
       .filter((f) => f?.label)
-      .map((f) => ({ label: String(f.label), value: String(f.value ?? ""), visible: visibility(f.visible) })),
+      .map((f) => ({ label: String(f.label), value: String(f.value ?? ""), visible: normalizeAudience(f.visible) })),
     links: (Array.isArray(flags.links) ? flags.links : [])
       .filter((l) => l?.id && LINK_TYPES.includes(l.type) && (l.uuid || l.path))
       .map((l) => ({
@@ -23,9 +26,8 @@ export function normalizeEntry(flags = {}) {
         uuid: l.uuid ?? null,
         path: l.path ?? null,
         label: String(l.label || l.type),
-        visible: visibility(l.visible),
-        // Who may travel through a scene link; null follows the world setting.
-        travel: ["gm", "players"].includes(l.travel) ? l.travel : null,
+        visible: normalizeAudience(l.visible),
+        travel: travel(l.travel),
       })),
     values: normalizeValues(flags.values),
   };
@@ -43,8 +45,8 @@ export const entryFor = (entry, user) =>
     ? entry
     : {
         ...entry,
-        fields: entry.fields.filter((f) => f.visible === "all"),
-        links: entry.links.filter((l) => l.visible === "all"),
+        fields: entry.fields.filter((f) => includes(f.visible, user)),
+        links: entry.links.filter((l) => includes(l.visible, user)),
       };
 
 /** A link made from something dropped on the map, or null if it cannot be one. */
@@ -59,5 +61,8 @@ export const addLink = (links, link) =>
     ? links
     : [...links, link];
 
-export const mayTravel = (link, user, fallback) =>
-  user.isGM || (link.visible === "all" && (link.travel ?? fallback) === "players");
+export function mayTravel(link, user, fallback) {
+  if (user.isGM) return true;
+  const who = link.travel ?? fallback;
+  return includes(link.visible, user) && (Array.isArray(who) ? who.includes(user.id) : who === "players");
+}

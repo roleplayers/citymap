@@ -37,7 +37,7 @@ export function drawTerritory(g, surface, { zone, seeds, cells, contested }, col
   g.lineStyle(0);
 }
 
-export function drawSeed(g, surface, seed, { color, chosen, strong, radius }) {
+export function drawSeed(g, surface, seed, { color, chosen, strong, radius, hidden }) {
   const px = surface.pixels;
   if (radius && (chosen || strong)) {
     g.lineStyle(px(1.5), 0xffffff, 0.7);
@@ -47,8 +47,8 @@ export function drawSeed(g, surface, seed, { color, chosen, strong, radius }) {
   g.beginFill(hex(color), 1);
   g.drawCircle(seed.x, seed.y, px(strong || chosen ? 10 : 7));
   g.endFill();
-  g.lineStyle(px(1.5), 0xffffff, seed.visible === "gm" ? 0.9 : 0.5);
-  g.drawCircle(seed.x, seed.y, px(seed.visible === "gm" ? 13 : 4));
+  g.lineStyle(px(1.5), 0xffffff, hidden ? 0.9 : 0.5);
+  g.drawCircle(seed.x, seed.y, px(hidden ? 13 : 4));
   g.lineStyle(0);
 }
 

@@ -135,16 +135,25 @@ function routesAt(view, routes, target) {
   });
 }
 
+// What "the whole limit" of a place or a pin covers: of each limit type, the
+// smallest limit holding it.
+function homesOf(areas, item) {
+  const found = new Map();
+  for (const area of limitsAt(areas, item)) if (!found.has(area.layer)) found.set(area.layer, area);
+  return [...found.values()];
+}
+
 // What a limit is worth: its own value, then what routes give to the limits they
 // cross and places and pins to the whole limit that holds them. Anything
 // covering only part of it is left out.
-function limitValue(attribute, area, routes, groups, home) {
+function limitValue(attribute, area, routes, groups, homes) {
   const sources = [];
   let value = level(attribute, null, [contribution(area.name, area.values?.[attribute.id])], sources);
   const crossing = routes.filter((r) => r.crossed.includes(area));
   value = level(attribute, value, crossing.map((r) => ({ name: r.route.name, ...r.step, weight: 1 })), sources);
   for (const group of groups) {
-    const here = group.filter((c) => (c.value.reach ?? attribute.reach) === "limit" && home(c.item) === area.id);
+    const here = group.filter(
+      (c) => !c.item.silent && (c.value.reach ?? attribute.reach) === "limit" && homes(c.item).includes(area));
     value = level(attribute, value, here.map((c) => contribution(c.item.name, c.value)), sources);
   }
   return finish(attribute, value, sources);
@@ -154,14 +163,14 @@ function limitValue(attribute, area, routes, groups, home) {
 export function limitReadings(view, attribute) {
   const groups = carriers(view, attribute);
   const routes = routeCarriers(view, attribute);
-  const homes = new Map();
-  const home = (item) => {
-    if (!homes.has(item)) homes.set(item, limitsAt(view.all.areas, item)[0]?.id ?? null);
-    return homes.get(item);
+  const known = new Map();
+  const homes = (item) => {
+    if (!known.has(item)) known.set(item, homesOf(view.all.areas, item));
+    return known.get(item);
   };
   return new Map(
     view.all.areas.flatMap((area) => {
-      const found = limitValue(attribute, area, routes, groups, home);
+      const found = limitValue(attribute, area, routes, groups, homes);
       return found ? [[area.id, found.value]] : [];
     }),
   );
@@ -215,10 +224,12 @@ function spotValue(view, attribute, target, routes, groups) {
     const here = group.flatMap(({ item, id, value: own }) => {
       // Its own page always counts its own value.
       if (id === target.id) return [contribution(item.name, own)];
+      // A private pin stays out of the Gamemaster's map until asked in.
+      if (item.silent) return [];
       const reach = own.reach ?? attribute.reach;
       if (reach === "limit") {
-        const home = limitsAt(view.all.areas, item)[0];
-        return home && areaContains(home.shapes, target.x, target.y) ? [contribution(item.name, own)] : [];
+        const covered = homesOf(view.all.areas, item).some((a) => areaContains(a.shapes, target.x, target.y));
+        return covered ? [contribution(item.name, own)] : [];
       }
       if (reach !== "radius" || !view.scale) return [];
       const radius = (own.radius ?? attribute.radius) * view.scale.pixelsPerUnit;
@@ -271,7 +282,7 @@ export function valueAt(view, attribute, target) {
   const routes = routeCarriers(view, attribute);
   if (target.type === "limit") {
     const area = view.all.areas.find((a) => a.id === target.id);
-    return area ? limitValue(attribute, area, routes, groups, (item) => limitsAt(view.all.areas, item)[0]?.id) : null;
+    return area ? limitValue(attribute, area, routes, groups, (item) => homesOf(view.all.areas, item)) : null;
   }
   if (target.type === "route") {
     const route = view.all.routes.find((r) => r.id === target.id);

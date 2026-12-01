@@ -1,5 +1,6 @@
 /* Reads documents and flags into plain objects. Nothing here writes. */
 
+import { normalizeAudience } from "../core/audience.js";
 import { readDefinition } from "../core/definition.js";
 import { normalizeEntry, normalizeInfluence } from "../core/entry.js";
 import { normalizeMine } from "../core/mine.js";
@@ -8,7 +9,6 @@ import { ID, influenceDefaults } from "./settings.js";
 
 export const isMap = (scene) => !!scene?.getFlag(ID, "definition");
 
-const visibility = (flags) => (flags.visible === "gm" ? "gm" : "all");
 
 export function readArea(region) {
   const flags = region.flags?.[ID];
@@ -19,7 +19,7 @@ export function readArea(region) {
     name: region.name,
     color: region.color?.css ?? String(region.color),
     layer: flags.layer,
-    visible: visibility(flags),
+    visible: normalizeAudience(flags.visible),
     shapes: region.toObject().shapes,
     ...normalizeEntry(flags),
   };
@@ -35,7 +35,7 @@ export function readPlace(note) {
     x: note.x,
     y: note.y,
     color: /^#[0-9a-f]{6}$/i.test(flags.color) ? flags.color : "#00f0ff",
-    visible: visibility(flags),
+    visible: normalizeAudience(flags.visible),
     influence: normalizeInfluence(flags.influence),
     ...normalizeEntry(flags),
   };
@@ -49,6 +49,7 @@ const readOwners = (sceneId) =>
   game.users.contents.map((user) => ({
     id: user.id,
     name: user.name,
+    isGM: user.isGM,
     mine: normalizeMine(user.flags?.[ID]?.maps?.[sceneId]),
   }));
 

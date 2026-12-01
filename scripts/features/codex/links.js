@@ -1,6 +1,7 @@
 /* The links of a page: actors, journals, scenes with travel, and pictures. */
 
 import { mayTravel } from "../../core/entry.js";
+import { mark } from "../../ui/audience.js";
 import { button, el } from "../../ui/dom.js";
 
 const GROUPS = [
@@ -25,7 +26,7 @@ export function linkSections(links, { t, shell, documents, user, travelDefault, 
       onclick: async () => {
         if (!(await documents.open(link.uuid))) shell.toast(t("MayNotOpen"));
       },
-    }, thumb, name, el("em", {}, link.visible === "gm" ? t("GmOnly") : ""));
+    }, thumb, name, el("em", {}, user().isGM ? mark(t, link.visible) : ""));
     // The name and picture follow the document, if this user may know them.
     documents.resolve(link.uuid).then(({ img, missing }) => {
       if (missing) name.textContent = `${link.label} — ${t("Missing")}`;
