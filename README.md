@@ -33,7 +33,10 @@ scene up as a map.
   solos; with the last one gone, the switches rule again.
 - **Back** and **Forward** at the top of a page (or `Alt` + arrows, `Backspace`,
   the side buttons of a mouse) go through the pages read. A link in a text to a
-  page of the map opens in the reader; other links open as Foundry opens them.
+  page of the map or to a journal page opens in the reader; actors, items and the
+  like open as Foundry opens them.
+- A **secret block** of a text (made in Foundry's editor) is read by the
+  Gamemaster only, framed in red; **Reveal** on it shows it to players.
 
 While the map is open, Foundry's own pins and regions are not drawn.
 
@@ -203,8 +206,9 @@ type hidden from a player hides the places that have no other type.
 **Import City Map**, at the top of the Scenes sidebar, makes a whole map of a
 package: a folder in your data folder holding `map.json` and its pictures, with
 the scene, limits, places, influence pins, routes and journals. Importing again
-adds only what is missing and changes nothing you already have; something you
-deleted comes back.
+adds only what is missing and changes nothing you already have, except for
+corrections a package carries for passages nobody touched; something you deleted
+comes back.
 
 The module ships no map and no book content.
 

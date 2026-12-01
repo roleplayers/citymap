@@ -25,7 +25,23 @@ export function readPackage(data, folder) {
   // Written as JSON text, so that a folder name cannot break the document.
   const quoted = JSON.stringify(base).slice(1, -1);
   const resolved = JSON.parse(JSON.stringify(data).replaceAll(HERE, () => quoted));
-  return { folders: [], journals: [], regions: [], notes: [], routes: {}, ...resolved };
+  return { folders: [], journals: [], regions: [], notes: [], routes: {}, patches: [], ...resolved };
+}
+
+/**
+ * The text of a page with one correction of a package made, or null if it does
+ * not apply: the passage is no longer as the package knew it, or it already
+ * stands in a secret block, revealed or not.
+ *
+ * @param {{find: string, replace: string}} patch
+ */
+export function patchContent(content, { find, replace }) {
+  const at = content.indexOf(find);
+  if (at < 0) return null;
+  const before = content.slice(0, at);
+  const open = before.lastIndexOf("<section");
+  const secret = open > before.lastIndexOf("</section>") && /^<section[^>]*\bsecret\b/.test(before.slice(open));
+  return secret ? null : before + replace + content.slice(at + find.length);
 }
 
 /** The items whose id is not among those there. */

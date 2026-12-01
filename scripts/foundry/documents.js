@@ -38,6 +38,25 @@ export function createDocuments() {
       return { html, editable: page.isOwner };
     },
 
+    /**
+     * The journal page a link leads to: for a whole journal, the first page the
+     * user may read. Null if the link is to something else; without a uuid if
+     * the user may not read it.
+     */
+    journalPage(uuid) {
+      const found = uuid && !uuid.startsWith("Compendium.") ? fromUuidSync(uuid) : null;
+      if (!["JournalEntry", "JournalEntryPage"].includes(found?.documentName)) return null;
+      const page = found.documentName === "JournalEntryPage"
+        ? found
+        : [...found.pages].sort((a, b) => a.sort - b.sort).find((p) => may(p));
+      return may(page) && page.type === "text" ? { uuid: page.uuid, name: page.name } : { uuid: null, name: null };
+    },
+
+    async toggleSecret(uuid, change) {
+      const page = await find(uuid);
+      if (page?.isOwner) await page.update({ "text.content": change(page.text.content) });
+    },
+
     async editPage(uuid) {
       const page = await find(uuid);
       if (page?.isOwner) await page.sheet.render(true);

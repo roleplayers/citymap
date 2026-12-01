@@ -1,9 +1,10 @@
 /*
  * Makes a map of a package: folders, journals, the scene and what lies on it.
- * Only what is missing is made.
+ * Only what is missing is made; the one change to what is there are the
+ * package's corrections of passages nobody has touched.
  */
 
-import { folderOf, mergeDefinition, missing, readPackage } from "../core/package.js";
+import { folderOf, mergeDefinition, missing, patchContent, readPackage } from "../core/package.js";
 import { ID } from "./settings.js";
 
 const ids = (collection) => new Set(collection.map((document) => document.id));
@@ -20,6 +21,18 @@ async function embed(scene, name, data, collection) {
   return wanted.length;
 }
 
+async function correct(patches) {
+  let count = 0;
+  for (const patch of patches) {
+    const page = game.journal.get(patch.entry)?.pages.get(patch.page);
+    const next = page ? patchContent(page.text?.content ?? "", patch) : null;
+    if (next === null) continue;
+    await page.update({ "text.content": next });
+    count += 1;
+  }
+  return count;
+}
+
 /**
  * @param {string} path - map.json, from the data folder
  * @returns {Promise<{scene: object, added: object}>}
@@ -32,6 +45,7 @@ export async function importPackage(path) {
     folders: await create(Folder, data.folders, game.folders),
     journals: await create(JournalEntry, data.journals, game.journal),
     scene: 0, regions: 0, notes: 0, routes: 0,
+    pages: await correct(data.patches),
   };
 
   let scene = game.scenes.get(data.scene._id);

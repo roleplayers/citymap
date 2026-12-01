@@ -14,7 +14,7 @@ import { button, el } from "../../ui/dom.js";
 import { entryEditor } from "./editor.js";
 import { createPages } from "./pages.js";
 
-const PAGES = ["atlas", "limit", "route", "place"];
+const PAGES = ["atlas", "limit", "route", "place", "journal"];
 
 export function codexFeature({ t, store, shell, camera, surface, commands, documents, registry, user, travelDefault, travel }) {
   const nav = createNavigation();
@@ -77,8 +77,9 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
     const route = nav.current;
     if (!shown || !route) return;
     const view = store.view;
-    const target = route.type === "atlas" ? null : find(route);
-    if (route.type !== "atlas" && !target) return shell.select(null);
+    const journal = route.type === "journal" ? documents.journalPage(route.id) : null;
+    const target = ["atlas", "journal"].includes(route.type) ? null : find(route);
+    if (route.type !== "atlas" && !target && !journal?.uuid) return shell.select(null);
     const inEdit = !!target && canEdit() && (editing || shell.state.edit);
 
     const crumbs = [[{ type: "atlas", id: "" }, t("Atlas")]];
@@ -87,6 +88,7 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
       if (area) crumbs.push([{ type: "limit", id: area.id }, area.name]);
     }
     if (target) crumbs.push([route, target.name]);
+    if (journal) crumbs.push([route, journal.name]);
 
     const bar = el("nav", { class: "cm-bar" },
       el("div", { class: "cm-steps" },
@@ -116,7 +118,7 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
               : null,
           ],
         })
-      : pages.atlas(view);
+      : journal ? pages.journal(journal, view) : pages.atlas(view);
 
     const old = document.querySelector("#citymap .cm-page");
     const scroll = keepScroll ? old?.scrollTop ?? 0 : 0;
@@ -196,7 +198,7 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
     },
     draw() {
       const g = surface.graphics("peek", 50);
-      const target = peeked && find(peeked);
+      const target = peeked && LISTS[peeked.type] && find(peeked);
       if (!target) return;
       const at = target.type === "place" ? target
         : target.type === "route" ? pointAt(target.points, length(target.points) / 2)

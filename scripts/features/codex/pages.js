@@ -40,12 +40,17 @@ function linkNames(box, view, self, go) {
     node.replaceWith(...parts.map((part) =>
       typeof part === "string"
         ? part
-        : el("a", { href: "#", class: "cm-mention", onclick: (e) => { e.preventDefault(); go(part.route); } }, part.text)));
+        // No address: Foundry opens every link that has one in a new window.
+        : el("a", {
+            class: "cm-mention", role: "link", tabindex: "0",
+            onclick: () => go(part.route),
+            onkeydown: (e) => e.key === "Enter" && go(part.route),
+          }, part.text)));
   }
 }
 
 export function createPages(context) {
-  const { t, documents, go, peek, user } = context;
+  const { t, shell, documents, go, peek, user } = context;
 
   const item = (route, name, meta = "", color = "") =>
     el("button", {
@@ -75,18 +80,33 @@ export function createPages(context) {
     // reader, and so in its history.
     box.addEventListener("click", (event) => {
       const link = event.target.closest("a.content-link");
-      const route = link && routeOf(link.dataset.uuid ?? "", view);
-      if (route) {
-        event.preventDefault();
-        event.stopPropagation();
-        return go(route);
+      if (!link) {
+        if (event.target.matches("img")) context.enlarge(event.target.getAttribute("src"));
+        return;
       }
-      if (event.target.matches("img") && !link) context.enlarge(event.target.getAttribute("src"));
+      const uuid = link.dataset.uuid ?? "";
+      const journal = documents.journalPage(uuid);
+      // A page of the map, else a journal page: both are read here. Anything
+      // else opens as Foundry opens it.
+      const route = routeOf(uuid, view) ?? (journal?.uuid ? { type: "journal", id: journal.uuid } : null);
+      if (!route && !journal) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (route) go(route);
+      else shell.toast(t("MayNotOpen"));
     }, true);
+    // The Gamemaster reveals or hides a secret block of the text.
+    box.addEventListener("change", (event) => {
+      if (!event.target.matches("secret-block")) return;
+      event.stopPropagation();
+      const block = event.target;
+      shell.run(() => documents.toggleSecret(target.page, (content) => block.toggleRevealed(content)));
+    });
     if (target.page) {
       documents.description(target.page).then((page) => {
         if (!page) return;
         box.innerHTML = page.html;
+        for (const block of box.querySelectorAll("secret-block")) block.revealable = page.editable;
         const shown = new Set(above.map((path) => decodeURI(path)));
         for (const image of box.querySelectorAll("img")) {
           if (!shown.has(decodeURI(image.getAttribute("src") ?? ""))) continue;
@@ -159,6 +179,15 @@ export function createPages(context) {
         view.routeTypes.map((type) => section(type.name,
           byName(view.all.routes.filter((r) => r.layer === type.id)).map((r) => toItem(r)))),
         section(t("Places"), plain(view.all.places).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 200).map((p) => toItem(p))));
+    },
+
+    /** A journal page that is no limit, route or place of the map. */
+    journal(page, view) {
+      return el("div", {},
+        heading(t("Journal"), page.name),
+        el("div", { class: "cm-actions" },
+          button(t("OpenInFoundry"), () => documents.open(page.uuid), { class: "cm-data cm-open-journal" })),
+        description({ page: page.uuid, id: page.uuid }, view, false));
     },
 
     /** Everything about a limit, a route or a place that this user may see. */

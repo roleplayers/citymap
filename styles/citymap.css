@@ -166,6 +166,16 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 #citymap .cm-values > select { display: block; width: calc(100% - 32px); margin: 4px 16px; }
 #citymap .cm-drop { margin: 6px 16px; padding: 10px; border: 1px dashed var(--cm-data); color: var(--cm-dim); }
 
+/* ---- secret passages ------------------------------------------------ */
+#citymap .cm-prose section.secret { display: block; margin: 8px 0; padding: 6px 10px; border: 1px dashed var(--cm-danger); background: rgba(255, 42, 109, 0.08); }
+#citymap .cm-prose section.secret::after { content: "Gamemaster only"; display: block; font: 11px var(--cm-f-data); color: var(--cm-danger); }
+#citymap .cm-prose section.secret.revealed { border-color: var(--cm-data); background: none; }
+#citymap .cm-prose section.secret.revealed::after { content: "Revealed to players"; color: var(--cm-data); }
+#citymap .cm-prose section.secret p:last-child { margin: 0; }
+#citymap .cm-prose button.reveal { all: unset; float: right; margin-left: 8px; padding: 2px 10px; cursor: pointer; font: 12px var(--cm-f-head); letter-spacing: 1px; text-transform: uppercase; color: var(--cm-data); box-shadow: inset 0 0 0 1px var(--cm-data); }
+#citymap .cm-prose button.reveal[hidden] { display: none; }
+#citymap .cm-prose a.cm-mention { cursor: pointer; }
+
 /* ---- solo ----------------------------------------------------------- */
 /* A soloed switch is red where the others are yellow. */
 #citymap .cm-layer button.cm-row.cm-solo { border-left-color: var(--cm-danger); background: var(--cm-panel-2); }
