@@ -26,6 +26,7 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
   let frame = 0;
   let toastTimer = 0;
 
+  // Whether the user is one who edits the map; also what shows them its marks.
   const canEdit = () => user().isGM && !store.snapshot?.readOnly;
 
   function redraw() {
@@ -106,6 +107,8 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
   }
 
   function setEdit(on) {
+    // Asking to edit comes back to the present first.
+    if (on && store.view?.turn) store.setFilters({ ...store.filters, turn: null });
     state.edit = on && canEdit();
     root.classList.toggle("cm-editing", state.edit);
     parts.edit.classList.toggle("cm-on", state.edit);

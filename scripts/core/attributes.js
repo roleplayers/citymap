@@ -5,6 +5,7 @@
  * level to the strongest: limits, influence, routes, places, player pins.
  */
 
+import { barriersFor, passage } from "./barriers.js";
 import { centre, rasterize } from "./geometry/grid.js";
 import { reach as seedReach } from "./geometry/influence.js";
 import { closest, crosses, sample } from "./geometry/line.js";
@@ -82,10 +83,11 @@ function level(attribute, below, contributions, sources) {
   const adjusting = live.filter((c) => c.set === null);
   let value = setting.length ? combine(rule, pick(setting, (c) => c.set + c.adjust)) : below;
   if (adjusting.length) value = (value ?? attribute.base ?? attribute.min) + combine(rule, pick(adjusting, (c) => c.adjust));
-  // An attribute that fades gives its value in full only at the source: away
-  // from it, what the nearest source changes shrinks with the distance.
-  const near = Math.max(...live.map((c) => c.weight));
-  if (!attribute.fade || near >= 1) return value;
+  // A source behind a barrier changes only what gets through. An attribute that
+  // fades also gives its value in full only at the source: away from it, what
+  // the nearest source changes shrinks with the distance.
+  const near = Math.max(...live.map((c) => (attribute.fade ? c.weight : c.pass ?? 1)));
+  if (near >= 1) return value;
   const under = below ?? attribute.base ?? attribute.min;
   return under + (value - under) * near;
 }
@@ -197,26 +199,39 @@ function influenceAt(view, attribute, target) {
       const r = seedReach(zone, seed.influence, view.scale);
       return { seed, d, r, self: seed.id === target.id };
     });
+    const barriers = barriersFor(view.barriers, zone);
+    const through = (n) =>
+      n.self || !barriers.length ? 1 : passage(barriers, n.seed.x, n.seed.y, target.x, target.y);
     let holding;
     if (zone.mode === "voronoi") {
-      holding = near.sort((a, b) => a.d - b.d).slice(0, 1).map((n) => ({ ...n, weight: 1 }));
+      // The nearest, a barrier lengthening the way.
+      let best = null;
+      for (const n of near.sort((a, b) => a.d - b.d)) {
+        if (best && n.d >= best.far) break;
+        const pass = through(n);
+        if (pass && (!best || n.d / pass < best.far)) best = { ...n, pass, far: n.d / pass, weight: pass };
+      }
+      holding = best ? [best] : [];
     } else {
       holding = near
         .filter((n) => n.self || (n.r > 0 && n.d <= n.r))
-        .map((n) => ({ ...n, weight: n.self ? 1 : Math.max(0.01, 1 - n.d / n.r) }));
+        .map((n) => ({ ...n, pass: through(n) }))
+        .filter((n) => n.pass)
+        .map((n) => ({ ...n, weight: n.self ? 1 : Math.max(0.01, (1 - n.d / n.r) * n.pass) }));
       // Without contested ground the spot has one owner, as it is drawn.
       if (zone.overlap === "owner") {
-        holding = holding.sort((a, b) => a.d ** 2 - a.r ** 2 - (b.d ** 2 - b.r ** 2)).slice(0, 1);
+        const claim = (n) => n.d ** 2 - (n.r * n.pass) ** 2;
+        holding = holding.sort((a, b) => claim(a) - claim(b)).slice(0, 1);
       }
     }
     const strongest = new Map();
     for (const n of holding.sort((a, b) => b.weight - a.weight)) {
       if (!strongest.has(n.seed.influence.faction)) strongest.set(n.seed.influence.faction, n);
     }
-    for (const [id, { seed, weight }] of strongest) {
+    for (const [id, { seed, weight, pass }] of strongest) {
       const faction = view.factions.find((f) => f.id === id);
       const step = [zone.values, faction?.values, seed.values].reduce((s, values) => layer(s, values?.[attribute.id]), START);
-      found.push({ name: faction?.name ?? zone.name, ...step, weight });
+      found.push({ name: faction?.name ?? zone.name, ...step, weight, pass });
     }
   }
   return found;

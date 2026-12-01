@@ -5,11 +5,13 @@
 
 import { limitReadings, routeReadings } from "./attributes.js";
 import { PERMISSIONS, includes, normalizePermissions } from "./audience.js";
+import { barriersOf } from "./barriers.js";
 import { sharedWith } from "./mine.js";
+import { atTurn, ordered } from "./turns.js";
 
 export const emptyFilters = () => ({
   hidden: [], opacity: {}, heat: null, shaded: false, places: true, mine: true, factions: [], privatePins: false,
-  hiddenTypes: [], solo: {},
+  hiddenTypes: [], solo: {}, turn: null,
 });
 
 /*
@@ -51,7 +53,11 @@ const allowed = (item, user) => includes(item.visible, user);
  * @returns The limit types, route types and attributes the user may see with their state, and
  *   what to draw; `all` holds everything permitted, shown or not
  */
-export function buildView(snapshot, user, filters = emptyFilters()) {
+export function buildView(present, user, filters = emptyFilters()) {
+  const turns = ordered((present.turns ?? []).filter((turn) => allowed(turn, user)));
+  // Looking at a turn, everything below reads the map as it stood then.
+  const turn = turns.find((item) => item.id === filters.turn) ?? null;
+  const snapshot = turn ? atTurn(present, turn) : present;
   const hidden = new Set(filters.hidden);
   const solo = {};
   // Whether something of a group shows: by its solo if any, else by its switch.
@@ -168,8 +174,12 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     pins: filters.mine === false ? [] : shared.pins,
     waypoints: shared.waypoints,
     all: { areas: known, routes: knownRoutes, places, pins: shared.pins },
-    // What bounds influence: every limit, so that all users get the same shapes.
+    // What bounds influence: every limit and barrier, seen or not, so that all
+    // users get the same shapes.
     walls: snapshot.areas,
+    barriers: barriersOf(snapshot),
+    turns,
+    turn,
     filters,
     solo,
   };

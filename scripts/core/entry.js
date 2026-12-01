@@ -4,6 +4,7 @@
  */
 
 import { normalizeValues } from "./attributes.js";
+import { normalizeBarrier } from "./barriers.js";
 import { includes, normalizeAudience } from "./audience.js";
 
 export const LINK_TYPES = ["Actor", "JournalEntry", "JournalEntryPage", "Scene", "image"];
@@ -30,6 +31,8 @@ export function normalizeEntry(flags = {}) {
         travel: travel(l.travel),
       })),
     values: normalizeValues(flags.values),
+    // What a limit or a route does to influence.
+    barrier: normalizeBarrier(flags.barrier),
   };
 }
 

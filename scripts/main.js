@@ -8,6 +8,7 @@ import { mineFeature } from "./features/mine/index.js";
 import { permissionsFeature } from "./features/permissions/index.js";
 import { placesFeature } from "./features/places/index.js";
 import { routesFeature } from "./features/routes/index.js";
+import { turnsFeature } from "./features/turns/index.js";
 import { zonesFeature } from "./features/zones/index.js";
 import { createCamera } from "./foundry/camera.js";
 import { createCommands } from "./foundry/commands.js";
@@ -142,7 +143,7 @@ Hooks.once("setup", () => {
 
   // The order decides who answers the pointer first: pins lie above routes, and
   // routes above limits.
-  for (const feature of [mineFeature, placesFeature, zonesFeature, routesFeature, areasFeature, attributesFeature, permissionsFeature, codexFeature]) {
+  for (const feature of [mineFeature, placesFeature, zonesFeature, routesFeature, areasFeature, attributesFeature, turnsFeature, permissionsFeature, codexFeature]) {
     registry.add(feature(parts));
   }
 

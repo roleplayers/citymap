@@ -2,6 +2,7 @@
 
 import { addLink } from "../../core/entry.js";
 import { audienceField, usual } from "../../ui/audience.js";
+import { barrierField } from "../../ui/barrier.js";
 import { button, el } from "../../ui/dom.js";
 import { field } from "../../ui/form.js";
 import { valueRows } from "../../ui/values.js";
@@ -130,5 +131,16 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
       ]
     : [];
 
-  return el("div", { class: "cm-editor" }, basics, look, kinds, influence, values, fields, links);
+  /* what a limit or a route does to influence */
+  const barrier = item.type !== "place" && view.zones.length
+    ? [
+        el("h3", {}, t("ToInfluence")),
+        barrierField({
+          t, value: item.barrier, zones: view.zones, follows: item.type === "route",
+          change: (next) => update({ barrier: next }),
+        }),
+      ]
+    : [];
+
+  return el("div", { class: "cm-editor" }, basics, look, kinds, influence, barrier, values, fields, links);
 }

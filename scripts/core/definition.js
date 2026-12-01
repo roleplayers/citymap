@@ -6,6 +6,7 @@
 
 import { COMBINES, REACHES, normalizeValues } from "./attributes.js";
 import { normalizeAudience, normalizePermissions } from "./audience.js";
+import { normalizeBarrier } from "./barriers.js";
 import { MODES } from "./geometry/influence.js";
 import { picture } from "./icons.js";
 import { normalizeScale } from "./scale.js";
@@ -70,6 +71,8 @@ const normalizeRouteType = (layer) => ({
   color: colorOr(layer.color, "#ff8a1f"),
   visible: normalizeAudience(layer.visible),
   dashed: layer.dashed === true,
+  // What every route of the type does to influence, unless it says otherwise.
+  barrier: normalizeBarrier(layer.barrier),
   // What every route of the type carries, under what each carries itself.
   values: normalizeValues(layer.values),
 });

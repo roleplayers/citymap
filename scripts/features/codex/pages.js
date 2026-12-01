@@ -140,13 +140,24 @@ export function createPages(context) {
   const percent = (share) => `${Math.round(share * 100)}%`;
   let statsOpen = false;
 
+  // How a share has moved since an earlier turn, in points of a hundred.
+  function moved(share, before) {
+    const points = Math.round((share - before) * 100);
+    return points ? el("small", { class: points > 0 ? "cm-up" : "cm-down" }, ` ${points > 0 ? "+" : "−"}${Math.abs(points)}`) : null;
+  }
+
   /** Who holds how much of a limit, and how its attributes run across it. */
   function statistics(area, view) {
     const { zones, attributes } = limitStats(view, area);
     if (!zones.length && !attributes.length) return null;
-    const bar = (name, share, color, extra = {}) =>
+    // Against the turn before the one shown, or the last turn from the present.
+    const past = context.past();
+    const then = past && limitStats(past.view, past.view.all.areas.find((a) => a.id === area.id) ?? area);
+    const was = (zone, faction) =>
+      then.zones.find((z) => z.zone.id === zone.id)?.shares.find((s) => s.faction === faction)?.share ?? 0;
+    const bar = (name, share, color, extra = {}, change = null) =>
       el("div", { class: "cm-share", ...extra },
-        el("span", {}, name), el("em", {}, percent(share)),
+        el("span", {}, name), el("em", {}, percent(share), change),
         el("i", {}, el("s", { style: `width:${share * 100}%;background:${color}` })));
     // Folded, it still says who dominates, and leaves the page to the text.
     const lead = zones[0] && view.factions.find((f) => f.id === zones[0].shares[0].faction);
@@ -158,7 +169,9 @@ export function createPages(context) {
         const named = shares.map((s) => ({ ...s, faction: view.factions.find((f) => f.id === s.faction) }));
         return el("div", { "data-stats": zone.id },
           el("p", { class: "cm-dominant" }, `${zone.name}: ${t("Dominant", { name: named[0].faction?.name ?? "—" })}`),
-          named.slice(0, 6).map((s) => bar(s.faction?.name ?? "—", s.share, s.faction?.color ?? "#888888")),
+          past ? el("p", { class: "cm-since" }, t("Since", { name: past.name })) : null,
+          named.slice(0, 6).map((s) => bar(s.faction?.name ?? "—", s.share, s.faction?.color ?? "#888888", {},
+            past ? moved(s.share, was(zone, s.faction?.id)) : null)),
           contested > 0.005 ? bar(t("Contested"), contested, "#ffffff", { "data-contested": "true" }) : null,
           free > 0.005 ? bar(t("Unheld"), free, "#555566", { "data-unheld": "true" }) : null);
       }),
@@ -212,6 +225,11 @@ export function createPages(context) {
           : null,
         el("div", { class: "cm-actions" }, actions),
         tools,
+        // The Gamemaster is told what stands against influence.
+        user().isGM && target.barrier && target.barrier.effect !== "none"
+          ? el("div", { class: "cm-tags" }, el("span", { class: "cm-tag cm-barrier-tag", style: "--c:#ff2a6d" },
+              target.barrier.effect === "block" ? t("BlocksInfluence") : t("LetsThrough", { pass: target.barrier.pass })))
+          : null,
         tags.length
           ? el("div", { class: "cm-tags" }, tags.map((kind) => el("span", { class: "cm-tag", style: `--c:${kind.color}` }, kind.name)))
           : null,

@@ -9,6 +9,7 @@ import { addLink, linkFrom } from "../../core/entry.js";
 import { closest, length, pointAt } from "../../core/geometry/line.js";
 import { labelPoint } from "../../core/geometry/shapes.js";
 import { createNavigation } from "../../core/navigation.js";
+import { buildView } from "../../core/view.js";
 import { limitsAt } from "../../core/places.js";
 import { button, el } from "../../ui/dom.js";
 import { entryEditor } from "./editor.js";
@@ -32,7 +33,8 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
   };
 
   const newId = () => `l${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
-  const canEdit = () => shell.canEdit();
+  // A turn looked at is the past, and is not edited.
+  const canEdit = () => shell.canEdit() && !store.view.turn;
   const LISTS = { limit: "areas", route: "routes", place: "places" };
   const find = (route) => store.view.all[LISTS[route.type]].find((item) => item.id === route.id);
   const go = (route) => shell.select(route);
@@ -60,6 +62,14 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
       returning = null;
     },
     mapName: () => store.snapshot.name,
+    // The map at the turn before the one shown; from the present, at the last.
+    past: () => {
+      const { turns, turn } = store.view;
+      const before = turn ? turns[turns.findIndex((item) => item.id === turn.id) - 1] : turns.at(-1);
+      return before
+        ? { name: before.name, view: buildView(store.snapshot, user(), { ...store.filters, turn: before.id }) }
+        : null;
+    },
     peek: (route) => {
       peeked = route;
       shell.redraw();

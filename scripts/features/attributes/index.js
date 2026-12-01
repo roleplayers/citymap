@@ -86,7 +86,7 @@ export function attributesFeature({ t, store, shell, camera, surface, commands, 
       if (!view.heat || !view.filters.shaded) return surface.raster("heat-shade", 1, null);
       // Only the map, the attribute and the private pins change the shading; the
       // sliders and switches of the legend leave it be.
-      const key = `${view.heat.id} ${view.filters.privatePins}`;
+      const key = `${view.heat.id} ${view.filters.privatePins} ${view.turn?.id}`;
       if (made?.snapshot !== store.snapshot || made.key !== key) {
         const grid = makeGrid(camera.sceneBox(), SHADE_CELLS);
         made = { snapshot: store.snapshot, key, image: heatImage(view, view.heat, grid) };

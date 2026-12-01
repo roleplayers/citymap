@@ -6,6 +6,7 @@ import { normalizeEntry, normalizeInfluence } from "../core/entry.js";
 import { picture } from "../core/icons.js";
 import { normalizeMine } from "../core/mine.js";
 import { normalizeRoute } from "../core/route.js";
+import { normalizeTurn } from "../core/turns.js";
 import { ID, influenceDefaults } from "./settings.js";
 
 export const isMap = (scene) => !!scene?.getFlag(ID, "definition");
@@ -48,6 +49,9 @@ export function readPlace(note) {
 const readRoutes = (scene) =>
   Object.entries(scene.getFlag(ID, "routes") ?? {}).map(([id, data]) => normalizeRoute(id, data)).filter(Boolean);
 
+const readTurns = (scene) =>
+  Object.entries(scene.getFlag(ID, "turns") ?? {}).map(([id, data]) => normalizeTurn(id, data)).filter(Boolean);
+
 const readOwners = (sceneId) =>
   game.users.contents.map((user) => ({
     id: user.id,
@@ -66,6 +70,7 @@ export function readSnapshot(scene) {
     ...read,
     areas: scene.regions.contents.map(readArea).filter(Boolean),
     routes: readRoutes(scene),
+    turns: readTurns(scene),
     places: scene.notes.contents.map(readPlace).filter(Boolean),
     owners: readOwners(scene.id),
     defaults: influenceDefaults(),

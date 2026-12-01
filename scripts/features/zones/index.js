@@ -5,7 +5,9 @@
  */
 
 import { restricted } from "../../core/audience.js";
+import { barriersFor } from "../../core/barriers.js";
 import { makeGrid } from "../../core/geometry/grid.js";
+import { dashes } from "../../core/geometry/line.js";
 import { cells, contested, intersection, reach } from "../../core/geometry/influence.js";
 import { outline } from "../../core/geometry/shapes.js";
 import { keptWithin } from "../../core/places.js";
@@ -53,10 +55,11 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
   const spot = (seed) => (moving?.id === seed.id ? { ...seed, x: moving.x, y: moving.y } : seed);
 
   /** The shading of a zone, one colour a cell. */
-  function shading(zone, moved, bounds) {
+  function shading(zone, moved, bounds, barriers) {
     const grid = makeGrid(bounds, SHADE_CELLS[zone.mode] ?? SHADE_CELLS.other);
-    const found = spread(grid, zone, seedsOn(store.view, zone, grid, moved));
-    const rgba = shade(grid, zone, found, (id) => (shown(id) ? rgb(colorOf(id)) : null));
+    const found = spread(grid, zone, seedsOn(store.view, zone, grid, moved), barriers);
+    const rgba = shade(grid, zone, found, (id) => (shown(id) ? rgb(colorOf(id)) : null),
+      { flat: zone.shading === "flat" });
     return { grid, rgba };
   }
 
@@ -85,18 +88,17 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
       const area = keptWithin(store.view.walls, s);
       return area ? [area.id, area.shapes] : null;
     });
-    const colors = zone.shading === "gradient"
-      ? store.view.factions.map((f) => [f.color, f.on])
-      : null;
-    const key = JSON.stringify([zone.mode, zone.overlap, zone.shading, bounds, seeds, walls, colors]);
+    // Shapes cannot show what barriers take away: such a zone is drawn on the grid.
+    const barriers = barriersFor(store.view.barriers, zone);
+    const gridded = zone.shading === "gradient" || barriers.length > 0;
+    const colors = gridded ? store.view.factions.map((f) => [f.color, f.on]) : null;
+    const key = JSON.stringify([zone.mode, zone.overlap, zone.shading, bounds, seeds, walls, colors, barriers]);
     const known = cache.get(zone.id);
     if (known?.key === key) return known;
     const made = {
       key,
       seeds,
-      ...(zone.shading === "gradient"
-        ? { image: shading(zone, moved, bounds) }
-        : shapes(zone, moved, seeds, bounds)),
+      ...(gridded ? { image: shading(zone, moved, bounds, barriers) } : shapes(zone, moved, seeds, bounds)),
     };
     cache.set(zone.id, made);
     return made;
@@ -154,6 +156,21 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
       }
     }
     icons.done();
+    // While editing, barriers show as red dashes over what makes them.
+    const walls = surface.graphics("barriers", 6);
+    if (shell.state.edit) {
+      for (const barrier of view.barriers) {
+        walls.lineStyle(surface.pixels(3), 0xff2a6d, 0.95);
+        for (let i = 0; i < barrier.segments.length; i += 4) {
+          const part = barrier.segments.slice(i, i + 4);
+          for (const [x1, y1, x2, y2] of dashes(part, surface.pixels(7), surface.pixels(6)).map((s) => [s[0], s[1], s.at(-2), s.at(-1)])) {
+            walls.moveTo(x1, y1);
+            walls.lineTo(x2, y2);
+          }
+        }
+      }
+      walls.lineStyle(0);
+    }
     const line = surface.graphics("measure", 55);
     if (measure?.from) drawMeasure(line, surface, measure.from, measure.to);
   }

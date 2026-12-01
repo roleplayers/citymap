@@ -2,7 +2,7 @@
   "id": "citymap",
   "title": "City Map",
   "description": "A system agnostic interactive map: limits of any kind drawn and reshaped vertex by vertex, routes, zones of influence computed from pins, attributes shown as heatmaps, places, a linked reader for descriptions, actors, journals, scenes and pictures, and pins of the players' own.",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "authors": [{ "name": "roleplayers" }],
   "esmodules": ["scripts/main.js"],
   "styles": ["themes/night-city/theme.css", "styles/citymap.css"],

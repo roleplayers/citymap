@@ -4,6 +4,7 @@
  * The same figures shade the map and give the shares of a limit.
  */
 
+import { passage } from "./barriers.js";
 import { around, rasterize } from "./geometry/grid.js";
 import { reach } from "./geometry/influence.js";
 import { keptWithin } from "./places.js";
@@ -39,7 +40,7 @@ const byFaction = (seeds) => {
 };
 
 // Radius modes: each faction's cells are laid over what the others left.
-function reaching(grid, groups, holds, visit) {
+function reaching(grid, groups, holds, barriers, visit) {
   const scratch = new Float32Array(grid.size);
   const power = new Float32Array(grid.size);
   const touched = [];
@@ -56,8 +57,11 @@ function reaching(grid, groups, holds, visit) {
           const dx = grid.x + (col + 0.5) * grid.cell - seed.x;
           const squared = dx * dx + dy * dy;
           if (squared > seed.radius * seed.radius) continue;
-          const strength = Math.max(0.001, 1 - Math.sqrt(squared) / seed.radius);
-          const own = squared - seed.radius * seed.radius;
+          const through = barriers.length ? passage(barriers, seed.x, seed.y, seed.x + dx, seed.y + dy) : 1;
+          if (!through) continue;
+          const strength = Math.max(0.001, (1 - Math.sqrt(squared) / seed.radius) * through);
+          // Weakened, a seed claims ground as a smaller one would.
+          const own = squared - (seed.radius * through) ** 2;
           if (!scratch[i]) {
             touched.push(i);
             power[i] = own;
@@ -78,12 +82,13 @@ function reaching(grid, groups, holds, visit) {
  * @param {object} grid
  * @param {object} zone - With its mode and overlap
  * @param {object[]} seeds - From seedsOn
+ * @param {object[]} [barriers] - Those that stand against this zone
  * @returns {{factions: string[], owner: Int16Array, rivals: Uint8Array,
  *   second: Int16Array, blend: Float32Array, sum: Float32Array[],
  *   max: Float32Array}} For each cell: the faction that holds it (-1 none), how
  *   many reach it and how strongly
  */
-export function spread(grid, zone, seeds) {
+export function spread(grid, zone, seeds, barriers = []) {
   const groups = byFaction(seeds);
   const factions = groups.map(([id]) => id);
   const owner = new Int16Array(grid.size).fill(-1);
@@ -94,7 +99,7 @@ export function spread(grid, zone, seeds) {
 
   if (holds !== "near") {
     const rank = new Float32Array(grid.size).fill(Infinity);
-    reaching(grid, groups, holds, (i, f, strength, claim) => {
+    reaching(grid, groups, holds, barriers, (i, f, strength, claim) => {
       rivals[i] = Math.min(255, rivals[i] + 1);
       if (strength > max[i]) max[i] = strength;
       if (claim < rank[i]) {
@@ -118,7 +123,14 @@ export function spread(grid, zone, seeds) {
     let [best, next, first, other] = [Infinity, Infinity, -1, -1];
     for (const seed of flat) {
       if (seed.within && !seed.within[i]) continue;
-      const squared = (seed.x - x) ** 2 + (seed.y - y) ** 2;
+      let squared = (seed.x - x) ** 2 + (seed.y - y) ** 2;
+      // A barrier only lengthens the way: farther than the runner up, no need to ask.
+      if (squared >= next) continue;
+      if (barriers.length) {
+        const through = passage(barriers, seed.x, seed.y, x, y);
+        if (!through) continue;
+        squared /= through * through;
+      }
       if (squared < best) {
         if (first !== seed.f) [next, other] = [best, first];
         [best, first] = [squared, seed.f];
@@ -144,10 +156,19 @@ export function spread(grid, zone, seeds) {
  *   null for a faction switched off
  * @returns {Uint8ClampedArray} Four bytes a cell
  */
-export function shade(grid, zone, found, colorOf) {
+export function shade(grid, zone, found, colorOf, { flat = false } = {}) {
   const rgba = new Uint8ClampedArray(grid.size * 4);
   const colors = found.factions.map(colorOf);
   const put = (i, [r, g, b], alpha) => rgba.set([r, g, b, alpha * 255], i * 4);
+
+  // Flat colour for each holder, for a zone that cannot be drawn as shapes.
+  if (flat) {
+    for (let i = 0; i < grid.size; i += 1) {
+      const own = colors[found.owner[i]];
+      if (own) put(i, own, 0.34);
+    }
+    return rgba;
+  }
 
   if (found.holds === "near") {
     for (let i = 0; i < grid.size; i += 1) {

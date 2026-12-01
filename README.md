@@ -131,6 +131,40 @@ and factions on and off.
 **Keep inside**, on a pin's page, stops its influence at the border of the limit
 of the chosen type that holds the pin. Flat shapes ignore the holes of a limit.
 
+## Barriers
+
+A route or a limit may stand against influence: a river, a wall, a dead zone.
+Under **Edit map**, choose **Barrier** on its page, or in the window of a route
+type for every route of it:
+
+| Choice        | Effect                                                    |
+| ------------- | --------------------------------------------------------- |
+| Not a barrier | Nothing changes                                           |
+| Blocks        | Nothing gets across                                       |
+| Weakens       | Only the share you give gets across                       |
+| As its type   | A route does what its type says                           |
+
+A barrier stands against every zone, or one you choose. Influence goes straight
+from its pin: what lies behind a barrier is weakened, and it does not flow
+around. A limit as a barrier acts on whatever crosses its border, either way.
+Barriers act on the map, on the values and on the statistics, also for those who
+cannot see the route or limit. A flat zone with a barrier is drawn in even
+colours without borders. While editing, barriers show as red dashes.
+
+## Turns
+
+A **turn** saves the map as it stands: the influence pins and what limits,
+routes, places, zones and factions carry. Under **Edit map**, press the **+**
+beside **Turns**. A turn is the Gamemaster's until shared.
+
+- Click a turn in the legend to look at the map as it stood; **Back to now**
+  returns. Looking changes nothing, and nothing is edited meanwhile.
+- **Play** shows the turns in order and ends on the present.
+- A limit's statistics show what changed since the turn before the one shown, or
+  since the last turn.
+
+A turn cannot yet be restored onto the map.
+
 ## Attributes
 
 An **attribute** is a number the map keeps: security, wealth, faith. Create it

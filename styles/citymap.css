@@ -166,6 +166,14 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 #citymap .cm-values > select { display: block; width: calc(100% - 32px); margin: 4px 16px; }
 #citymap .cm-drop { margin: 6px 16px; padding: 10px; border: 1px dashed var(--cm-data); color: var(--cm-dim); }
 
+/* ---- barriers and turns --------------------------------------------- */
+#citymap .cm-barrier .cm-field input { width: 100%; }
+#citymap .cm-form .cm-barrier { padding: 4px 0; }
+#citymap .cm-band { left: 50%; top: 76px; transform: translateX(-50%); z-index: 6; display: flex; gap: 14px; align-items: center; padding: 8px 18px; border-color: var(--cm-data); font: 13px var(--cm-f-head); letter-spacing: 2px; text-transform: uppercase; color: var(--cm-data); white-space: nowrap; }
+#citymap .cm-since { padding: 0 16px 4px; font: 11px var(--cm-f-data); color: var(--cm-dim); }
+#citymap .cm-share small.cm-up { color: #39ff14; }
+#citymap .cm-share small.cm-down { color: var(--cm-danger); }
+
 /* ---- secret passages ------------------------------------------------ */
 #citymap .cm-prose section.secret { display: block; margin: 8px 0; padding: 6px 10px; border: 1px dashed var(--cm-danger); background: rgba(255, 42, 109, 0.08); }
 #citymap .cm-prose section.secret::after { content: "Gamemaster only"; display: block; font: 11px var(--cm-f-data); color: var(--cm-danger); }

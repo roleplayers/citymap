@@ -177,11 +177,11 @@ export function createCommands() {
     movePlace: (id, x, y) => change({ type: "place", id }, { x: Math.round(x), y: Math.round(y) }),
 
     /* ---- limits, routes and places ------------------------------ */
-    async update(ref, { name, color, layer, visible, fields, links, values, influence, types, icon }) {
+    async update(ref, { name, color, layer, visible, fields, links, values, influence, types, icon, barrier }) {
       const update = {};
       if (name !== undefined) update[ref.type === "place" ? "text" : "name"] = name;
       if (color !== undefined) update[ref.type === "limit" ? "color" : `flags.${ID}.color`] = color;
-      for (const [key, value] of Object.entries({ layer, visible, fields, links, influence, types, icon })) {
+      for (const [key, value] of Object.entries({ layer, visible, fields, links, influence, types, icon, barrier })) {
         if (value !== undefined) update[`flags.${ID}.${key}`] = value;
       }
       for (const [key, value] of Object.entries(values ?? {})) update[`flags.${ID}.values.${key}`] = value;
@@ -228,6 +228,27 @@ export function createCommands() {
       const uuid = entry.pages.contents[0].uuid;
       await target(ref).update({ [`flags.${ID}.page`]: uuid });
       return uuid;
+    },
+
+    /* ---- turns -------------------------------------------------- */
+    async saveTurn(turn) {
+      const id = foundry.utils.randomID();
+      await scene().setFlag(ID, `turns.${id}`, turn);
+      return () => scene().unsetFlag(ID, `turns.${id}`);
+    },
+    async updateTurn(id, { name, visible }) {
+      const before = scene().getFlag(ID, "turns")[id];
+      const write = (changes) => scene().update({
+        [`flags.${ID}.turns.${id}.name`]: changes.name,
+        [`flags.${ID}.turns.${id}.visible`]: changes.visible,
+      });
+      await write({ name, visible });
+      return () => write(before);
+    },
+    async removeTurn(id) {
+      const before = foundry.utils.deepClone(scene().getFlag(ID, "turns")[id]);
+      await scene().unsetFlag(ID, `turns.${id}`);
+      return () => scene().setFlag(ID, `turns.${id}`, before);
     },
 
     /* ---- the user's own ----------------------------------------- */

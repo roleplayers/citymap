@@ -4,6 +4,7 @@
  */
 
 import { valueGrid } from "./attributes.js";
+import { barriersFor } from "./barriers.js";
 import { makeGrid, rasterize } from "./geometry/grid.js";
 import { areaBounds } from "./geometry/shapes.js";
 import { seedsOn, spread } from "./strength.js";
@@ -28,7 +29,7 @@ export function limitStats(view, area) {
   if (!inside.length) return { zones: [], attributes: [] };
 
   const zones = view.zones.flatMap((zone) => {
-    const found = spread(grid, zone, seedsOn(view, zone, grid));
+    const found = spread(grid, zone, seedsOn(view, zone, grid), barriersFor(view.barriers, zone));
     const held = new Map();
     let contested = 0;
     let free = 0;

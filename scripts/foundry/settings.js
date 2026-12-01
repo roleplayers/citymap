@@ -63,7 +63,8 @@ const key = (sceneId) => `${game.world.id}.${game.user.id}.${sceneId}`;
 /** This user's choices on a map, over the state the map starts in. */
 export function readFilters(scene) {
   const stored = game.settings.get(ID, "filters")[key(scene.id)];
-  return { ...emptyFilters(), ...scene.getFlag(ID, "start"), ...stored };
+  // A map always opens on the present, whatever turn was last looked at.
+  return { ...emptyFilters(), ...scene.getFlag(ID, "start"), ...stored, turn: null };
 }
 
 export function writeFilters(sceneId, filters) {

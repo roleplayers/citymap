@@ -3,6 +3,7 @@
 import { addItem, removeItem, updateItem } from "../../core/definition.js";
 import { clearSolo, press, setAll, toggleLayer } from "../../core/view.js";
 import { mark } from "../../ui/audience.js";
+import { barrierField } from "../../ui/barrier.js";
 import { button, el } from "../../ui/dom.js";
 import { form } from "../../ui/form.js";
 import { members } from "../../ui/members.js";
@@ -18,10 +19,11 @@ export function createTypes({ t, store, shell, commands, apply }) {
   function edit(type) {
     const used = type && store.snapshot.routes.some((r) => r.layer === type.id);
     const attributes = valueField({ t, kind: "routeType", attributes: store.view.attributes, values: type?.values, scale: store.view.scale });
+    const barrier = barrierField({ t, value: type?.barrier, zones: store.view.zones });
     shell.select(null);
     shell.panel(form({
       t,
-      extra: el("div", {}, attributes.node, type && members({
+      extra: el("div", {}, barrier, attributes.node, type && members({
         t, players: store.view.players, note: t("MembersNote"),
         items: store.view.all.routes.filter((r) => r.layer === type.id),
         change: (ids, visible) => shell.run(() => commands.setVisibility("route", ids, visible)),
@@ -44,7 +46,7 @@ export function createTypes({ t, store, shell, commands, apply }) {
         : null,
       save: async (values) => {
         if (!values.name) return;
-        const data = { ...values, values: attributes.values() };
+        const data = { ...values, values: attributes.values(), barrier: barrier.read() };
         shell.panel(null);
         await shell.run(() => commands.editDefinition((d) =>
           type ? updateItem(d, "layers", type.id, data) : add(d, data)));
