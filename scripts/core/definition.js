@@ -1,7 +1,11 @@
 /*
- * The map definition kept on a scene: its limit types, its heatmaps, versions.
- * A limit type is a layer of kind "areas".
+ * The map definition kept on a scene: its limit types, heatmaps, zones of
+ * influence, factions, scale and version. A limit type is a layer of kind
+ * "areas"; a zone layer is one of kind "influence".
  */
+
+import { MODES } from "./geometry/influence.js";
+import { normalizeScale } from "./scale.js";
 
 export const VERSION = 1;
 
@@ -14,6 +18,7 @@ export const createDefinition = () => ({
   scale: null,
   layers: defaultLayers(),
   heatmaps: [],
+  factions: [],
 });
 
 // One step per version: MIGRATIONS[n] turns version n into n + 1.
@@ -23,7 +28,28 @@ const isColor = (value) => /^#[0-9a-f]{6}$/i.test(value ?? "");
 const colorOr = (value, fallback) => (isColor(value) ? value : fallback);
 const visibility = (value) => (value === "gm" ? "gm" : "all");
 
-const normalizeLayer = (layer) => ({
+const normalizeZone = (layer) => ({
+  ...layer,
+  id: layer.id,
+  name: String(layer.name || layer.id),
+  kind: "influence",
+  // Null follows the module's setting.
+  mode: MODES.includes(layer.mode) ? layer.mode : null,
+  overlap: ["owner", "contested"].includes(layer.overlap) ? layer.overlap : null,
+  radius: Number(layer.radius) > 0 ? Number(layer.radius) : 100,
+  radiusPerPin: layer.radiusPerPin !== false,
+  // A new zone is the Gamemaster's until shared.
+  visible: layer.visible === "all" ? "all" : "gm",
+});
+
+const normalizeFaction = (faction) => ({
+  ...faction,
+  id: faction.id,
+  name: String(faction.name || faction.id),
+  color: colorOr(faction.color, "#ff2a6d"),
+});
+
+const normalizeLayer = (layer) => layer.kind === "influence" ? normalizeZone(layer) : ({
   ...layer,
   id: layer.id,
   name: String(layer.name || layer.id),
@@ -73,8 +99,9 @@ export function readDefinition(stored) {
   }
   const layers = unique(Array.isArray(data.layers) ? data.layers : defaultLayers()).map(normalizeLayer);
   const heatmaps = unique(Array.isArray(data.heatmaps) ? data.heatmaps : []).map(normalizeHeatmap);
+  const factions = unique(Array.isArray(data.factions) ? data.factions : []).map(normalizeFaction);
   return {
-    definition: { ...data, version, scale: data.scale ?? null, layers, heatmaps },
+    definition: { ...data, version, scale: normalizeScale(data.scale), layers, heatmaps, factions },
     readOnly,
   };
 }
@@ -94,19 +121,22 @@ function freeId(list, name, fallback) {
   return id;
 }
 
-const KINDS = {
-  layers: (definition, data) => normalizeLayer({ ...data, kind: "areas", id: freeId(definition.layers, data.name, "type") }),
-  heatmaps: (definition, data) => normalizeHeatmap({ ...data, id: freeId(definition.heatmaps, data.name, "heatmap") }),
-};
+const NORMALIZE = { layers: normalizeLayer, heatmaps: normalizeHeatmap, factions: normalizeFaction };
 
-/** A definition with a new limit type or heatmap, and the item made. */
+/**
+ * A definition with a new item, and the item made. A layer is a limit type
+ * unless its kind says it is a zone of influence.
+ */
 export function addItem(definition, list, data) {
-  const item = KINDS[list](definition, data);
-  return { definition: { ...definition, [list]: [...definition[list], item] }, item };
+  const items = definition[list] ?? [];
+  const kind = list === "layers" ? { kind: data.kind === "influence" ? "influence" : "areas" } : {};
+  const fallback = { layers: "type", heatmaps: "heatmap", factions: "faction" }[list];
+  const item = NORMALIZE[list]({ ...data, ...kind, id: freeId(items, data.name, fallback) });
+  return { definition: { ...definition, [list]: [...items, item] }, item };
 }
 
 export function updateItem(definition, list, id, changes) {
-  const normalize = list === "layers" ? normalizeLayer : normalizeHeatmap;
+  const normalize = NORMALIZE[list];
   return {
     ...definition,
     [list]: definition[list].map((item) => (item.id === id ? normalize({ ...item, ...changes, id }) : item)),

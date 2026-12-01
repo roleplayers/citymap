@@ -5,7 +5,9 @@
 
 import { sharedWith } from "./mine.js";
 
-export const emptyFilters = () => ({ hidden: [], opacity: {}, heat: null, places: true, mine: true });
+export const emptyFilters = () => ({ hidden: [], opacity: {}, heat: null, places: true, mine: true, factions: [] });
+
+export const DEFAULTS = { mode: "both", overlap: "contested" };
 
 const allowed = (item, user) => user.isGM || item.visible !== "gm";
 
@@ -20,7 +22,7 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
   const hidden = new Set(filters.hidden);
   const permitted = snapshot.areas.filter((area) => allowed(area, user));
   const layers = snapshot.definition.layers
-    .filter((layer) => allowed(layer, user))
+    .filter((layer) => layer.kind !== "influence" && allowed(layer, user))
     .map((layer) => ({
       ...layer,
       on: !hidden.has(layer.id),
@@ -37,13 +39,31 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     });
   const heatmaps = (snapshot.definition.heatmaps ?? []).filter((h) => allowed(h, user));
   const places = (snapshot.places ?? []).filter((place) => allowed(place, user));
+  const defaults = { ...DEFAULTS, ...snapshot.defaults };
+  // A hidden seed is left out, so it does not shape what a player sees.
+  const zones = snapshot.definition.layers
+    .filter((layer) => layer.kind === "influence" && allowed(layer, user))
+    .map((zone) => ({
+      ...zone,
+      mode: zone.mode ?? defaults.mode,
+      overlap: zone.overlap ?? defaults.overlap,
+      own: { mode: zone.mode, overlap: zone.overlap },
+      on: !hidden.has(zone.id),
+      opacity: filters.opacity?.[zone.id] ?? 1,
+      seeds: places.filter((p) => p.influence?.layer === zone.id),
+    }));
+  const seeded = new Set(zones.flatMap((zone) => zone.seeds.map((p) => p.id)));
+  const plain = places.filter((place) => !seeded.has(place.id));
   const shared = sharedWith(snapshot.owners ?? [], user);
   return {
     layers,
     areas,
     heatmaps,
     heat: heatmaps.find((h) => h.id === filters.heat) ?? null,
-    places: filters.places === false ? [] : places,
+    places: filters.places === false ? [] : plain,
+    zones,
+    factions: snapshot.definition.factions ?? [],
+    scale: snapshot.definition.scale ?? null,
     pins: filters.mine === false ? [] : shared.pins,
     waypoints: shared.waypoints,
     all: { areas: known, places, pins: shared.pins },
@@ -53,16 +73,26 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
 
 /** Filters after a click on a limit type; `only` leaves that one alone on. */
 export function toggleLayer(filters, layers, id, { only = false } = {}) {
+  const ids = new Set(layers.map((l) => l.id));
   let hidden;
-  if (only) hidden = layers.map((l) => l.id).filter((l) => l !== id);
+  if (only) hidden = [...filters.hidden.filter((l) => !ids.has(l)), ...[...ids].filter((l) => l !== id)];
   else if (filters.hidden.includes(id)) hidden = filters.hidden.filter((l) => l !== id);
   else hidden = [...filters.hidden, id];
   return { ...filters, hidden };
 }
 
-export const setAll = (filters, layers, on) => ({
+/** All of some layers on or off, leaving the others as they are. */
+export function setAll(filters, layers, on) {
+  const ids = layers.map((l) => l.id);
+  const rest = filters.hidden.filter((id) => !ids.includes(id));
+  return { ...filters, hidden: on ? rest : [...rest, ...ids] };
+}
+
+export const toggleFaction = (filters, id) => ({
   ...filters,
-  hidden: on ? [] : layers.map((l) => l.id),
+  factions: (filters.factions ?? []).includes(id)
+    ? filters.factions.filter((f) => f !== id)
+    : [...(filters.factions ?? []), id],
 });
 
 /** Items whose name holds the text, those starting with it first. */

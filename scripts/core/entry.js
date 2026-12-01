@@ -29,6 +29,12 @@ export function normalizeEntry(flags = {}) {
   };
 }
 
+/** What makes a place a seed of influence, or null. */
+export const normalizeInfluence = (value) =>
+  value?.layer && value?.faction
+    ? { layer: String(value.layer), faction: String(value.faction), radius: Number(value.radius) > 0 ? Number(value.radius) : null }
+    : null;
+
 /** The parts of an entry one user may see. */
 export const entryFor = (entry, user) =>
   user.isGM
