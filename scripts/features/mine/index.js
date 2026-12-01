@@ -1,6 +1,6 @@
 /*
  * Every user's own pins and waypoint. A pin can be shared with the party or with
- * the Gamemaster; routes will later start from the waypoint.
+ * the Gamemaster; the route planner will later start from the waypoint.
  */
 
 import { ICONS, LIMIT, removePin, savePin } from "../../core/mine.js";

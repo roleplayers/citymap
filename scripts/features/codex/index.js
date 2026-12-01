@@ -1,10 +1,11 @@
 /*
- * The reader beside the map: the atlas, limits and places, linked to one
+ * The reader beside the map: the atlas, limits, routes and places, linked to one
  * another with history; for the Gamemaster, their editor and the drop of
  * documents onto them.
  */
 
 import { addLink, linkFrom } from "../../core/entry.js";
+import { closest, length, pointAt } from "../../core/geometry/line.js";
 import { labelPoint } from "../../core/geometry/shapes.js";
 import { createNavigation } from "../../core/navigation.js";
 import { limitsAt } from "../../core/places.js";
@@ -12,7 +13,7 @@ import { button, el } from "../../ui/dom.js";
 import { entryEditor } from "./editor.js";
 import { createPages } from "./pages.js";
 
-const PAGES = ["atlas", "limit", "place"];
+const PAGES = ["atlas", "limit", "route", "place"];
 
 export function codexFeature({ t, store, shell, camera, surface, commands, documents, registry, user, travelDefault, travel }) {
   const nav = createNavigation();
@@ -23,10 +24,8 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
 
   const newId = () => `l${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
   const canEdit = () => shell.canEdit();
-  const find = (route) =>
-    route.type === "limit"
-      ? store.view.all.areas.find((a) => a.id === route.id)
-      : store.view.all.places.find((p) => p.id === route.id);
+  const LISTS = { limit: "areas", route: "routes", place: "places" };
+  const find = (route) => store.view.all[LISTS[route.type]].find((item) => item.id === route.id);
   const go = (route) => shell.select(route);
   const step = (n) => {
     const route = nav.step(n);
@@ -176,7 +175,9 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
       const g = surface.graphics("peek", 50);
       const target = peeked && find(peeked);
       if (!target) return;
-      const at = target.type === "place" ? target : labelPoint(target.shapes);
+      const at = target.type === "place" ? target
+        : target.type === "route" ? pointAt(target.points, length(target.points) / 2)
+        : labelPoint(target.shapes);
       if (!at) return;
       g.lineStyle(surface.pixels(3), 0xfcee0a, 1);
       g.drawCircle(at.x, at.y, surface.pixels(24));
@@ -187,6 +188,7 @@ export function codexFeature({ t, store, shell, camera, surface, commands, docum
       const reach = 16 / camera.scale;
       const target =
         store.view.places.find((p) => Math.hypot(p.x - world.x, p.y - world.y) <= reach) ??
+        store.view.routes.find((r) => closest(r.points, world.x, world.y).distance <= reach) ??
         limitsAt(store.view.areas, world)[0];
       if (target) link(target, event);
       else shell.toast(t("DropOnSomething"));

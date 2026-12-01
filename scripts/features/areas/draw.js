@@ -45,15 +45,15 @@ export function drawAreas(surface, areas, { heat, hover, selected, edit, vertexI
     g.lineStyle(px(strong ? 4 : 2), isSelected ? SIGNAL : color, strong ? 1 : area.opacity * (heat && value === null ? 0.4 : 1));
     fill(g, shapes, color, Math.min(0.75, base + (strong ? 0.12 : 0)) * area.opacity);
     const at = labelPoint(shapes);
-    const zoomed = canvas.stage.scale.x > 0.12;
-    const named = strong || (area.labels !== false && zoomed);
-    if (at && (named || (value !== null && zoomed))) {
-      const name = named ? `${area.name.toUpperCase()}${area.visible === "gm" ? ` ${gmTag}` : ""}` : "";
-      surface.label(labels, [name, value === null ? "" : String(value)].filter(Boolean).join("  "), at.x, at.y, {
-        size: 13,
-        color: isSelected ? "#fcee0a" : "#ffffff",
-        font: "CM Tektur",
-      });
+    const named = strong || (area.labels !== false && canvas.stage.scale.x > 0.12);
+    if (at && named) {
+      const name = `${area.name.toUpperCase()}${area.visible === "gm" ? ` ${gmTag}` : ""}`;
+      surface.label(labels, name, at.x, at.y, { size: 13, color: isSelected ? "#fcee0a" : "#ffffff", font: "CM Tektur" });
+    }
+    // The name keeps its place: a value shows under it, and only for the limit
+    // being looked at.
+    if (at && strong && value !== null) {
+      surface.label(labels, String(value), at.x, at.y + px(20), { size: 13, color: heatColor(heat, value), font: "CM Tektur" });
     }
   }
   g.lineStyle(0);

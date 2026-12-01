@@ -1,4 +1,4 @@
-/* The editor of an entry: the same for limits and places. */
+/* The editor of an entry: the same for limits, routes and places. */
 
 import { addLink } from "../../core/entry.js";
 import { button, el } from "../../ui/dom.js";
@@ -17,10 +17,15 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
 
   const basics = [
     field(t("Name"), input(item.name, (name) => name && update({ name }), { name: "name", maxLength: 80 })),
-    item.type === "limit"
-      ? field(t("Type"), select(item.layer, view.layers.map((l) => [l.id, l.name]), (layer) => update({ layer }), { name: "layer" }))
-      : null,
+    item.type === "place"
+      ? null
+      : field(t("Type"), select(item.layer, (item.type === "route" ? view.routeTypes : view.layers).map((l) => [l.id, l.name]),
+          (layer) => update({ layer }), { name: "layer" })),
     field(t("Colour"), input(item.color.slice(0, 7), (color) => update({ color }), { name: "color", type: "color" })),
+    // A route with a colour of its own may go back to its type's.
+    item.type === "route" && item.own
+      ? el("div", { class: "cm-actions" }, button(t("TypeColour"), () => update({ color: null }), { class: "cm-type-colour" }))
+      : null,
     field(t("VisibleTo"), select(item.visible, visibility(), (visible) => update({ visible }), { name: "visible" })),
   ];
 
@@ -82,12 +87,13 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
       ]
     : [];
 
-  const kind = item.type === "limit" ? "limit" : item.influence ? "seed" : "place";
+  const kind = item.type !== "place" ? item.type : item.influence ? "seed" : "place";
   const values = view.attributes.length
     ? [
         el("h3", {}, t("Attributes")),
         valueRows({
           t, kind, attributes: view.attributes, values: item.values, scale: view.scale,
+          under: view.routeTypes.find((type) => item.type === "route" && type.id === item.layer)?.values,
           change: (id, next) => update({ values: { [id]: next } }),
         }),
       ]

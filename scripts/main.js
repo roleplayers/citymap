@@ -6,6 +6,7 @@ import { codexFeature } from "./features/codex/index.js";
 import { attributesFeature } from "./features/attributes/index.js";
 import { mineFeature } from "./features/mine/index.js";
 import { placesFeature } from "./features/places/index.js";
+import { routesFeature } from "./features/routes/index.js";
 import { zonesFeature } from "./features/zones/index.js";
 import { createCamera } from "./foundry/camera.js";
 import { createCommands } from "./foundry/commands.js";
@@ -100,8 +101,9 @@ Hooks.once("setup", () => {
   const sceneGrid = () => canvas.scene.grid;
   const parts = { t, store, shell, camera, surface, registry, commands, documents, user, apply, travel, travelDefault, sceneGrid };
 
-  // The order decides who answers the pointer first: pins lie above limits.
-  for (const feature of [mineFeature, placesFeature, zonesFeature, areasFeature, attributesFeature, codexFeature]) {
+  // The order decides who answers the pointer first: pins lie above routes, and
+  // routes above limits.
+  for (const feature of [mineFeature, placesFeature, zonesFeature, routesFeature, areasFeature, attributesFeature, codexFeature]) {
     registry.add(feature(parts));
   }
 

@@ -1,23 +1,29 @@
 /*
  * The attributes something carries: pick them, and say for each whether it is
- * inherited, set or adjusted. Places and player pins also say how far it goes.
+ * inherited, set or adjusted. Places, player pins and routes also say how far it
+ * goes.
  */
 
 import { COMBINES, REACHES, VALUE_MODES, normalizeValues } from "../core/attributes.js";
 import { button, el } from "./dom.js";
 
-const WITH_REACH = ["place", "pin"];
-const WITH_COMBINE = ["place", "pin", "seed"];
+const ROUTES = ["route", "routeType"];
+const WITH_REACH = ["place", "pin", ...ROUTES];
+const WITH_COMBINE = ["place", "pin", "seed", ...ROUTES];
 
 /**
  * @param {object} options
- * @param {"limit"|"zone"|"faction"|"seed"|"place"|"pin"} options.kind
+ * @param {"limit"|"zone"|"faction"|"seed"|"routeType"|"route"|"place"|"pin"} options.kind
  * @param {object[]} options.attributes - Those the user may see
  * @param {object} options.values - What is carried now
  * @param {(id: string, next: object|null) => void} options.change - Null stops
  *   carrying the attribute
+ * @param {object} [options.under] - What a route's type carries: its choices are
+ *   the defaults of the route's
  */
-export function valueRows({ t, kind, attributes, values = {}, scale, change }) {
+export function valueRows({ t, kind, attributes, values = {}, under = {}, scale, change }) {
+  // A route's reach reads as what it covers.
+  const reaches = ROUTES.includes(kind) ? "RouteReach" : "Reach";
   const select = (name, value, options, onchange) =>
     el("select", { name, "aria-label": name, onchange: (e) => onchange(e.target.value) },
       options.map(([id, text]) => el("option", { value: id, selected: id === value }, text)));
@@ -31,7 +37,9 @@ export function valueRows({ t, kind, attributes, values = {}, scale, change }) {
   const row = (attribute) => {
     const own = values[attribute.id];
     const set = (changes) => change(attribute.id, { ...own, ...changes });
-    const reach = own.reach ?? attribute.reach;
+    const standing = under[attribute.id]?.reach ?? attribute.reach;
+    const combining = under[attribute.id]?.combine ?? attribute.combine;
+    const reach = own.reach ?? standing;
     return el("div", { class: "cm-value", "data-value": attribute.id },
       el("div", { class: "cm-line" },
         el("b", {}, attribute.name),
@@ -45,17 +53,18 @@ export function valueRows({ t, kind, attributes, values = {}, scale, change }) {
       WITH_REACH.includes(kind)
         ? el("div", { class: "cm-pair" },
             select(`attr-reach-${attribute.id}`, own.reach ?? "",
-              [["", fallback("Reach", attribute.reach)], ...REACHES.map((r) => [r, t(`Reach.${r}`)])],
+              [["", fallback(reaches, standing)], ...REACHES.map((r) => [r, t(`${reaches}.${r}`)])],
               (value) => set({ reach: value || null })),
             reach === "radius"
               ? number(`attr-radius-${attribute.id}`, own.radius,
-                  scale ? `${attribute.radius} ${scale.units}` : t("NeedsScale"), (radius) => set({ radius }), { min: 0 })
+                  scale ? `${under[attribute.id]?.radius ?? attribute.radius} ${scale.units}` : t("NeedsScale"),
+                  (radius) => set({ radius }), { min: 0 })
               : null)
         : null,
       WITH_COMBINE.includes(kind)
         ? el("div", { class: "cm-pair" },
             select(`attr-combine-${attribute.id}`, own.combine ?? "",
-              [["", fallback("Combine", attribute.combine)], ...COMBINES.map((c) => [c, t(`Combine.${c}`)])],
+              [["", fallback("Combine", combining)], ...COMBINES.map((c) => [c, t(`Combine.${c}`)])],
               (value) => set({ combine: value || null })))
         : null);
   };

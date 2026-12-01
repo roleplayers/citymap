@@ -16,7 +16,7 @@ scene up as a map.
 | Everyone                  | How                                      |
 | ------------------------- | ---------------------------------------- |
 | Move, zoom                | Drag, wheel, arrows or `WASD`            |
-| Read a limit or a place   | Click it                                 |
+| Read a limit, route, place | Click it                                |
 | Search                    | `/`                                      |
 | Atlas                     | The **Atlas** button                     |
 | Back and forward          | `Alt` + arrows, `Backspace`              |
@@ -42,6 +42,31 @@ Switch **Edit map** on:
 | Stop snapping to neighbours | Hold `Alt`                                      |
 | New place, move a place     | Right click, **New place here**; drag the pin   |
 | Undo                        | `Ctrl` + `Z`                                    |
+
+A limit's name has the centre of the limit. Under a heatmap its value shows
+below the name, for the limit under the pointer or selected.
+
+## Routes
+
+A **route** is a line over the map: a road, a rail, a river, a patrol. Routes
+belong to **route types**, each with a colour, solid or dashed, switched on and
+off together. Switch **Edit map** on:
+
+| Action                      | How                                                  |
+| --------------------------- | ---------------------------------------------------- |
+| New type, or change one     | The **+** beside **Routes**, or the pencil           |
+| Draw a route                | **New route**, click the corners, double click       |
+| Take back the last corner   | `Backspace` while drawing; `Esc` cancels             |
+| Move a corner               | Select the route and drag a square handle            |
+| Add a corner                | Drag a small handle in the middle of a stretch       |
+| Remove a corner             | Right click it, or select it and press `Delete`      |
+| Move the whole route        | `Shift` + drag it                                    |
+| Carry it on, turn it round  | **Extend** and **Reverse** on its page               |
+| Stop snapping               | Hold `Alt` (corners snap to places and other corners) |
+
+A first route makes a type if there is none. A new route is the Gamemaster's
+until revealed. Its page shows its length (with a map scale), the limits it
+crosses and the places along it; a limit's page lists the routes through it.
 
 ## Zones of influence
 
@@ -79,8 +104,8 @@ with the **+** beside **Attributes** (Edit map). A new attribute is the
 Gamemaster's until shared. Click it in the legend to draw it as a **heatmap**
 over the limits.
 
-Limits, zones, factions, places, influence pins and player pins each choose the
-attributes they carry, on their page or form:
+Limits, zones, factions, route types, routes, places, influence pins and player
+pins each choose the attributes they carry, on their page or form:
 
 | Value     | Meaning                                  |
 | --------- | ---------------------------------------- |
@@ -88,8 +113,13 @@ attributes they carry, on their page or form:
 | Set to    | Replaces what is under it                |
 | Adjust by | Adds to it, or takes from it with a "−"  |
 
-The order, weakest first: **limits, influence** (zone, faction, pin), **places,
-player pins**. A page shows each value and where it comes from.
+The order, weakest first: **limits, influence** (zone, faction, pin), **routes**
+(type, route), **places, player pins**. A page shows each value and where it
+comes from.
+
+A route's page shows the average of the values along it, with what the route
+itself sets or adjusts. How far a route's value goes reads **Own page**, **Band
+along it** or **Limits it crosses**.
 
 An attribute defines, and a place or player pin may change:
 

@@ -1,8 +1,9 @@
-/* The reader's pages: the atlas, a limit, a place. */
+/* The reader's pages: the atlas, a limit, a route, a place. */
 
 import { entryFor } from "../../core/entry.js";
+import { along, length } from "../../core/geometry/line.js";
 import { createMentions } from "../../core/mentions.js";
-import { limitsAt, nearby, neighbours, placesIn } from "../../core/places.js";
+import { limitsAt, limitsCrossed, nearby, neighbours, placesIn, routesThrough } from "../../core/places.js";
 import { button, el } from "../../ui/dom.js";
 import { heading } from "../../ui/form.js";
 import { meters } from "../../ui/meters.js";
@@ -14,10 +15,16 @@ const section = (title, nodes) =>
 // Influence seeds are not listed among places: they are many and unnamed.
 const plain = (places) => places.filter((p) => !p.influence);
 
+// A place within this many map pixels of a route lies along it.
+const ON_ROUTE = 40;
+
+const far = (route, scale) =>
+  `${Number((length(route.points) / scale.pixelsPerUnit).toPrecision(3))} ${scale.units}`;
+
 // Turn the names of other pages found in a text into links.
 function linkNames(box, view, self, go) {
   const names = new Map(
-    [...plain(view.all.places), ...view.all.areas]
+    [...plain(view.all.places), ...view.all.routes, ...view.all.areas]
       .filter((i) => i.id !== self)
       .map((i) => [i.name, { type: i.type, id: i.id }]),
   );
@@ -47,6 +54,7 @@ export function createPages(context) {
       onpointerleave: () => peek(null),
     }, el("i", {}), el("span", {}, name), el("em", {}, meta));
   const toItem = (other, meta = "") => item({ type: other.type, id: other.id }, other.name, meta, other.color);
+  const byName = (items) => [...items].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
   function description(target, view, editing) {
     const box = el("div", { class: "cm-prose" });
@@ -78,24 +86,31 @@ export function createPages(context) {
           view.all.areas.filter((a) => a.layer === layer.id)
             .sort((a, b) => a.name.localeCompare(b.name))
             .map((a) => toItem(a)))),
+        view.routeTypes.map((type) => section(type.name,
+          byName(view.all.routes.filter((r) => r.layer === type.id)).map((r) => toItem(r)))),
         section(t("Places"), plain(view.all.places).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 200).map((p) => toItem(p))));
     },
 
-    /** Everything about a limit or a place that this user may see. */
+    /** Everything about a limit, a route or a place that this user may see. */
     entry(target, view, { editing, editor, tools, actions }) {
       const entry = entryFor(target, user());
-      const type = target.type === "limit" ? view.layers.find((l) => l.id === target.layer) : null;
+      const types = target.type === "route" ? view.routeTypes : view.layers;
+      const type = target.type === "place" ? null : types.find((l) => l.id === target.layer);
       const hero = entry.links.find((l) => l.type === "image");
       const seed = target.influence;
       const zone = seed && view.zones.find((z) => z.id === seed.layer);
       const faction = seed && view.factions.find((f) => f.id === seed.faction);
       const head = heading(type?.name ?? zone?.name ?? t("Place"), target.name);
+      const route = target.type === "route" ? target : null;
       const body = [
         hero && !editing ? picture(hero.path, hero.label, context.enlarge, "cm-hero") : null,
         head,
         target.visible === "gm" ? el("p", { class: "cm-note" }, t("HiddenFromPlayers")) : null,
         el("div", { class: "cm-actions" }, actions),
         tools,
+        route && view.scale
+          ? el("div", { class: "cm-tags" }, el("span", { class: "cm-tag cm-length", style: `--c:${route.color}` }, far(route, view.scale)))
+          : null,
       ];
       const values = meters(view, target);
       if (editing) return el("div", {}, body, values, description(target, view, true), editor);
@@ -103,6 +118,7 @@ export function createPages(context) {
       const inside = target.type === "limit" ? placesIn(target, plain(view.all.places)) : [];
       const around = target.type === "limit" ? neighbours(target, view.all.areas) : [];
       const here = target.type === "place" ? limitsAt(view.all.areas, target) : [];
+      const typeName = (list, other) => list.find((l) => l.id === other.layer)?.name;
       return el("div", {},
         body,
         faction
@@ -117,7 +133,12 @@ export function createPages(context) {
         description(target, view, false),
         linkSections(entry.links, context),
         section(t("PlacesHere"), inside.map((p) => toItem(p))),
-        section(t("PartOf"), here.map((a) => toItem(a, view.layers.find((l) => l.id === a.layer)?.name))),
+        section(t("PartOf"), here.map((a) => toItem(a, typeName(view.layers, a)))),
+        section(t("Crosses"), route ? limitsCrossed(view.all.areas, route).map((a) => toItem(a, typeName(view.layers, a))) : []),
+        section(t("AlongRoute"), route ? along(route.points, plain(view.all.places), ON_ROUTE).map((p) => toItem(p)) : []),
+        section(t("RoutesHere"), target.type === "limit"
+          ? byName(routesThrough(target, view.all.routes)).map((r) => toItem(r, typeName(view.routeTypes, r)))
+          : []),
         section(t("NextTo"), around.map((a) => toItem(a))),
         section(t("Nearby"), target.type === "place" ? nearby(target, plain(view.all.places)).map((p) => toItem(p)) : []));
     },

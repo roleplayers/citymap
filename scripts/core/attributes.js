@@ -1,16 +1,20 @@
 /*
  * Attributes: numbers a map keeps, such as security or wealth. Limits, zones,
- * factions, places and player pins choose which ones they carry, each as
- * inherit, set or adjust. A value is resolved from the weakest level to the
- * strongest: limits, influence, places, player pins.
+ * factions, route types, routes, places and player pins choose which ones they
+ * carry, each as inherit, set or adjust. A value is resolved from the weakest
+ * level to the strongest: limits, influence, routes, places, player pins.
  */
 
 import { reach as seedReach } from "./geometry/influence.js";
+import { closest, crosses, sample } from "./geometry/line.js";
 import { areaContains } from "./geometry/shapes.js";
 import { limitsAt } from "./places.js";
 
 export const VALUE_MODES = ["inherit", "set", "adjust"];
-/** How far the value of a place or a player pin goes. */
+/**
+ * How far the value of a place, a player pin or a route goes. For a route,
+ * "radius" is a band along it and "limit" is every limit it crosses.
+ */
 export const REACHES = ["page", "radius", "limit"];
 /** How several values on one spot become one. */
 export const COMBINES = ["average", "strongest", "sum", "highest", "lowest"];
@@ -99,11 +103,46 @@ function carriers(view, attribute) {
   ];
 }
 
-// What a limit is worth: its own value, then what places and pins give to the
-// whole limit that holds them. Anything covering only part of it is left out.
-function limitValue(attribute, area, groups, home) {
+// The routes that carry the attribute, through their type or themselves. How
+// far the value goes is the route's choice, else its type's, else the
+// attribute's.
+function routeCarriers(view, attribute) {
+  return view.all.routes.flatMap((route) => {
+    const type = view.routeTypes.find((t) => t.id === route.layer);
+    const [under, own] = [type?.values?.[attribute.id], route.values?.[attribute.id]];
+    if (!under && !own) return [];
+    const reach = own?.reach ?? under?.reach ?? attribute.reach;
+    return [{
+      route,
+      step: [under, own].reduce(layer, START),
+      reach,
+      radius: own?.radius ?? under?.radius ?? attribute.radius,
+      crossed: reach === "limit" ? view.all.areas.filter((a) => crosses(a.shapes, route.points)) : [],
+    }];
+  });
+}
+
+// The routes speaking at a spot. A route's own spots always count it.
+function routesAt(view, routes, target) {
+  return routes.flatMap(({ route, step, reach, radius, crossed }) => {
+    const said = (weight) => [{ name: route.name, ...step, weight }];
+    if (route.id === target.id) return said(1);
+    if (reach === "limit") return crossed.some((a) => areaContains(a.shapes, target.x, target.y)) ? said(1) : [];
+    if (reach !== "radius" || !view.scale) return [];
+    const band = radius * view.scale.pixelsPerUnit;
+    const d = closest(route.points, target.x, target.y).distance;
+    return d <= band ? said(Math.max(0.01, 1 - d / band)) : [];
+  });
+}
+
+// What a limit is worth: its own value, then what routes give to the limits they
+// cross and places and pins to the whole limit that holds them. Anything
+// covering only part of it is left out.
+function limitValue(attribute, area, routes, groups, home) {
   const sources = [];
   let value = level(attribute, null, [contribution(area.name, area.values?.[attribute.id])], sources);
+  const crossing = routes.filter((r) => r.crossed.includes(area));
+  value = level(attribute, value, crossing.map((r) => ({ name: r.route.name, ...r.step, weight: 1 })), sources);
   for (const group of groups) {
     const here = group.filter((c) => (c.value.reach ?? attribute.reach) === "limit" && home(c.item) === area.id);
     value = level(attribute, value, here.map((c) => contribution(c.item.name, c.value)), sources);
@@ -114,6 +153,7 @@ function limitValue(attribute, area, groups, home) {
 /** The value of every limit that has one, by limit id. */
 export function limitReadings(view, attribute) {
   const groups = carriers(view, attribute);
+  const routes = routeCarriers(view, attribute);
   const homes = new Map();
   const home = (item) => {
     if (!homes.has(item)) homes.set(item, limitsAt(view.all.areas, item)[0]?.id ?? null);
@@ -121,7 +161,7 @@ export function limitReadings(view, attribute) {
   };
   return new Map(
     view.all.areas.flatMap((area) => {
-      const found = limitValue(attribute, area, groups, home);
+      const found = limitValue(attribute, area, routes, groups, home);
       return found ? [[area.id, found.value]] : [];
     }),
   );
@@ -161,22 +201,8 @@ function influenceAt(view, attribute, target) {
   return found;
 }
 
-/**
- * The value of an attribute for a limit, or at the spot of a place or pin.
- *
- * @param {object} view - What the user sees; hidden things take no part
- * @param {object} attribute
- * @param {{type: "limit"|"place"|"pin", id: string, x?: number, y?: number}} target
- *   A pin is named "owner/id"
- * @returns {{value: number, sources: {name, set, adjust}[]}|null} Null where
- *   nothing gives it a value
- */
-export function valueAt(view, attribute, target) {
-  const groups = carriers(view, attribute);
-  if (target.type === "limit") {
-    const area = view.all.areas.find((a) => a.id === target.id);
-    return area ? limitValue(attribute, area, groups, (item) => limitsAt(view.all.areas, item)[0]?.id) : null;
-  }
+// The value on one spot of the map, every level laid in order.
+function spotValue(view, attribute, target, routes, groups) {
   const sources = [];
   let value = level(
     attribute, null,
@@ -184,6 +210,7 @@ export function valueAt(view, attribute, target) {
     sources,
   );
   value = level(attribute, value, influenceAt(view, attribute, target), sources);
+  value = level(attribute, value, routesAt(view, routes, target), sources);
   for (const group of groups) {
     const here = group.flatMap(({ item, id, value: own }) => {
       // Its own page always counts its own value.
@@ -201,4 +228,54 @@ export function valueAt(view, attribute, target) {
     value = level(attribute, value, here, sources);
   }
   return finish(attribute, value, sources);
+}
+
+/** How many spots stand for a route when it is read. */
+const SPOTS = 48;
+
+// A route is worth the average of the spots along it that have a value.
+function routeValue(view, attribute, route, routes, groups) {
+  const found = sample(route.points, SPOTS)
+    .map((spot) => spotValue(view, attribute, { ...spot, id: route.id }, routes, groups))
+    .filter(Boolean);
+  if (!found.length) return null;
+  const sources = new Map(found.flatMap((f) => f.sources).map((s) => [JSON.stringify(s), s]));
+  return finish(attribute, found.reduce((n, f) => n + f.value, 0) / found.length, [...sources.values()]);
+}
+
+/** The value of every route that carries the attribute and has one, by id. */
+export function routeReadings(view, attribute) {
+  const groups = carriers(view, attribute);
+  const routes = routeCarriers(view, attribute);
+  return new Map(
+    routes.flatMap(({ route }) => {
+      const found = routeValue(view, attribute, route, routes, groups);
+      return found ? [[route.id, found.value]] : [];
+    }),
+  );
+}
+
+/**
+ * The value of an attribute for a limit or a route, or at the spot of a place or
+ * pin.
+ *
+ * @param {object} view - What the user sees; hidden things take no part
+ * @param {object} attribute
+ * @param {{type: "limit"|"route"|"place"|"pin", id: string, x?: number, y?: number}} target
+ *   A pin is named "owner/id"
+ * @returns {{value: number, sources: {name, set, adjust}[]}|null} Null where
+ *   nothing gives it a value
+ */
+export function valueAt(view, attribute, target) {
+  const groups = carriers(view, attribute);
+  const routes = routeCarriers(view, attribute);
+  if (target.type === "limit") {
+    const area = view.all.areas.find((a) => a.id === target.id);
+    return area ? limitValue(attribute, area, routes, groups, (item) => limitsAt(view.all.areas, item)[0]?.id) : null;
+  }
+  if (target.type === "route") {
+    const route = view.all.routes.find((r) => r.id === target.id);
+    return route ? routeValue(view, attribute, route, routes, groups) : null;
+  }
+  return spotValue(view, attribute, target, routes, groups);
 }

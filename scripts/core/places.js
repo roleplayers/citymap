@@ -1,5 +1,6 @@
 /* Where places are among limits, and which to gather when seen from far. */
 
+import { crosses } from "./geometry/line.js";
 import { areaBounds, areaContains } from "./geometry/shapes.js";
 
 /** The limits holding a point, the smallest first. */
@@ -10,6 +11,10 @@ export function limitsAt(areas, { x, y }) {
     .sort((a, b) => a.box.width * a.box.height - b.box.width * b.box.height)
     .map(({ area }) => area);
 }
+
+export const limitsCrossed = (areas, route) => areas.filter((area) => crosses(area.shapes, route.points));
+
+export const routesThrough = (area, routes) => routes.filter((route) => crosses(area.shapes, route.points));
 
 export const placesIn = (area, places) =>
   places

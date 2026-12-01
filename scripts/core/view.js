@@ -3,7 +3,7 @@
  * cannot disagree.
  */
 
-import { limitReadings } from "./attributes.js";
+import { limitReadings, routeReadings } from "./attributes.js";
 import { sharedWith } from "./mine.js";
 
 export const emptyFilters = () => ({ hidden: [], opacity: {}, heat: null, places: true, mine: true, factions: [] });
@@ -13,25 +13,34 @@ export const DEFAULTS = { mode: "both", overlap: "contested" };
 const allowed = (item, user) => user.isGM || item.visible !== "gm";
 
 /**
- * @param {{definition: object, areas: object[], places?: object[], owners?: object[]}} snapshot
+ * @param {{definition: object, areas: object[], routes?: object[], places?: object[], owners?: object[]}} snapshot
  * @param {{id?: string, isGM: boolean}} user
  * @param {object} filters - This user's choices
- * @returns The limit types and attributes the user may see with their state, and
+ * @returns The limit types, route types and attributes the user may see with their state, and
  *   what to draw; `all` holds everything permitted, shown or not
  */
 export function buildView(snapshot, user, filters = emptyFilters()) {
   const hidden = new Set(filters.hidden);
   const permitted = snapshot.areas.filter((area) => allowed(area, user));
-  const layers = snapshot.definition.layers
-    .filter((layer) => layer.kind !== "influence" && allowed(layer, user))
+  const drawn = (snapshot.routes ?? []).filter((route) => allowed(route, user));
+  const typesOf = (kind, items) => snapshot.definition.layers
+    .filter((layer) => layer.kind === kind && allowed(layer, user))
     .map((layer) => ({
       ...layer,
       on: !hidden.has(layer.id),
       opacity: filters.opacity?.[layer.id] ?? 1,
-      count: permitted.filter((area) => area.layer === layer.id).length,
+      count: items.filter((item) => item.layer === layer.id).length,
     }));
+  const layers = typesOf("areas", permitted);
+  const routeTypes = typesOf("lines", drawn);
   const byId = new Map(layers.map((layer) => [layer.id, layer]));
   const known = permitted.filter((area) => byId.has(area.layer));
+  // A route takes its type's colour unless it has its own, and its dashes.
+  const lineType = new Map(routeTypes.map((type) => [type.id, type]));
+  const knownRoutes = drawn.filter((route) => lineType.has(route.layer)).map((route) => {
+    const { color, dashed, opacity, on } = lineType.get(route.layer);
+    return { ...route, color: route.color ?? color, own: route.color, dashed, opacity, on };
+  });
   const areas = known
     .filter((area) => byId.get(area.layer).on)
     .map((area) => {
@@ -59,6 +68,8 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
   const view = {
     layers,
     areas,
+    routeTypes,
+    routes: knownRoutes.filter((route) => route.on),
     attributes,
     // The attribute drawn as a heatmap.
     heat: attributes.find((a) => a.id === filters.heat) ?? null,
@@ -68,12 +79,14 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     scale: snapshot.definition.scale ?? null,
     pins: filters.mine === false ? [] : shared.pins,
     waypoints: shared.waypoints,
-    all: { areas: known, places, pins: shared.pins },
+    all: { areas: known, routes: knownRoutes, places, pins: shared.pins },
     filters,
   };
   if (view.heat) {
     const readings = limitReadings(view, view.heat);
     view.areas = areas.map((area) => ({ ...area, reading: readings.get(area.id) ?? null }));
+    const along = routeReadings(view, view.heat);
+    view.routes = view.routes.map((route) => ({ ...route, reading: along.get(route.id) ?? null }));
   }
   return view;
 }

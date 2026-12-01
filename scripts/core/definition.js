@@ -1,7 +1,7 @@
 /*
- * The map definition kept on a scene: its limit types, attributes, zones of
- * influence, factions, scale and version. A limit type is a layer of kind
- * "areas"; a zone layer is one of kind "influence".
+ * The map definition kept on a scene: its limit types, route types, attributes,
+ * zones of influence, factions, scale and version. A layer's kind says which it
+ * is: "areas" a limit type, "lines" a route type, "influence" a zone.
  */
 
 import { COMBINES, REACHES, normalizeValues } from "./attributes.js";
@@ -55,7 +55,19 @@ const normalizeFaction = (faction) => ({
   values: normalizeValues(faction.values),
 });
 
-const normalizeLayer = (layer) => layer.kind === "influence" ? normalizeZone(layer) : ({
+const normalizeRouteType = (layer) => ({
+  ...layer,
+  id: layer.id,
+  name: String(layer.name || layer.id),
+  kind: "lines",
+  color: colorOr(layer.color, "#ff8a1f"),
+  visible: visibility(layer.visible),
+  dashed: layer.dashed === true,
+  // What every route of the type carries, under what each carries itself.
+  values: normalizeValues(layer.values),
+});
+
+const normalizeArea = (layer) => ({
   ...layer,
   id: layer.id,
   name: String(layer.name || layer.id),
@@ -65,6 +77,9 @@ const normalizeLayer = (layer) => layer.kind === "influence" ? normalizeZone(lay
   // False for maps with printed names: ours then show on hover and selection.
   labels: layer.labels !== false,
 });
+
+const KINDS = { influence: normalizeZone, lines: normalizeRouteType };
+const normalizeLayer = (layer) => (KINDS[layer.kind] ?? normalizeArea)(layer);
 
 function normalizeAttribute(attribute) {
   const min = Number.isFinite(Number(attribute.min)) ? Number(attribute.min) : 0;
@@ -139,11 +154,11 @@ const NORMALIZE = { layers: normalizeLayer, attributes: normalizeAttribute, fact
 
 /**
  * A definition with a new item, and the item made. A layer is a limit type
- * unless its kind says it is a zone of influence.
+ * unless its kind says it is a route type or a zone of influence.
  */
 export function addItem(definition, list, data) {
   const items = definition[list] ?? [];
-  const kind = list === "layers" ? { kind: data.kind === "influence" ? "influence" : "areas" } : {};
+  const kind = list === "layers" ? { kind: KINDS[data.kind] ? data.kind : "areas" } : {};
   const fallback = { layers: "type", attributes: "attribute", factions: "faction" }[list];
   const item = NORMALIZE[list]({ ...data, ...kind, id: freeId(items, data.name, fallback) });
   return { definition: { ...definition, [list]: [...items, item] }, item };

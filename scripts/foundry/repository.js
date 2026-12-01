@@ -3,6 +3,7 @@
 import { readDefinition } from "../core/definition.js";
 import { normalizeEntry, normalizeInfluence } from "../core/entry.js";
 import { normalizeMine } from "../core/mine.js";
+import { normalizeRoute } from "../core/route.js";
 import { ID, influenceDefaults } from "./settings.js";
 
 export const isMap = (scene) => !!scene?.getFlag(ID, "definition");
@@ -40,6 +41,10 @@ export function readPlace(note) {
   };
 }
 
+// Routes have no document of their own: each is a key of one scene flag.
+const readRoutes = (scene) =>
+  Object.entries(scene.getFlag(ID, "routes") ?? {}).map(([id, data]) => normalizeRoute(id, data)).filter(Boolean);
+
 const readOwners = (sceneId) =>
   game.users.contents.map((user) => ({
     id: user.id,
@@ -56,6 +61,7 @@ export function readSnapshot(scene) {
     name: scene.navName || scene.name,
     ...read,
     areas: scene.regions.contents.map(readArea).filter(Boolean),
+    routes: readRoutes(scene),
     places: scene.notes.contents.map(readPlace).filter(Boolean),
     owners: readOwners(scene.id),
     defaults: influenceDefaults(),

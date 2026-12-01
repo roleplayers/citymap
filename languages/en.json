@@ -207,6 +207,36 @@
     "Distance": "Distance",
     "Units": "Units",
     "BadScale": "That is not a usable scale",
-    "MeasureHint": "Click two points whose distance you know. Esc cancels."
+    "MeasureHint": "Click two points whose distance you know. Esc cancels.",
+    "Routes": "Routes",
+    "RouteType": "Route type",
+    "NewRouteType": "New route type",
+    "EditRouteType": "Edit this route type",
+    "NewRoute": "New route",
+    "DashedLine": "Dashed line",
+    "RouteSketchHint": "Click to place corners. Double click or Enter ends, Backspace takes one back, Esc cancels.",
+    "RouteHint": "Drag a corner, or the middle of a stretch to add one. Delete removes the chosen corner. Shift and drag moves the line. Alt stops snapping.",
+    "TwoCorners": "A route needs two corners",
+    "Extend": "Extend",
+    "Reverse": "Reverse",
+    "TypeColour": "Use the type's colour",
+    "Crosses": "Crosses",
+    "AlongRoute": "Places along it",
+    "RoutesHere": "Routes here",
+    "RouteReach": {
+      "page": "Own page",
+      "radius": "Band along it",
+      "limit": "Limits it crosses"
+    },
+    "RouteSuggestion": {
+      "Road": "Road",
+      "Rail": "Rail",
+      "River": "River",
+      "Trade": "Trade route",
+      "Patrol": "Patrol",
+      "Smuggling": "Smuggling",
+      "Sea": "Sea lane",
+      "Air": "Air lane"
+    }
   }
 }

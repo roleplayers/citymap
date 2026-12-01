@@ -9,8 +9,37 @@ import { ID } from "./settings.js";
 const PIN_ICON = "icons/svg/book.svg";
 const scene = () => canvas.scene;
 
-/** The document behind a limit or a place. */
+/*
+ * A route is a key of a scene flag. This gives it what a limit or a place has as
+ * a document, so every command treats the three alike.
+ */
+function routeDocument(id) {
+  const data = scene().getFlag(ID, "routes")?.[id];
+  if (!data) return null;
+  const path = `flags.${ID}.routes.${id}`;
+  const key = (name) => `${path}.${name.replace(`flags.${ID}.`, "")}`;
+  return {
+    documentName: "Route",
+    name: data.name,
+    flags: { [ID]: data },
+    toObject: () => {
+      const copy = foundry.utils.deepClone(data);
+      return { ...copy, flags: { [ID]: copy } };
+    },
+    update: (changes) => scene().update(Object.fromEntries(Object.entries(changes).map(([k, v]) => [key(k), v]))),
+    delete: () => scene().unsetFlag(ID, `routes.${id}`),
+  };
+}
+
+const writeRoute = (id, data) => scene().setFlag(ID, `routes.${id}`, data);
+
+/** The document behind a limit, a route or a place. */
 function target({ type, id }) {
+  if (type === "route") {
+    const route = routeDocument(id);
+    if (!route) throw new Error(`No route ${id} on this scene`);
+    return route;
+  }
   const collection = type === "limit" ? scene().regions : scene().notes;
   const found = collection.get(id);
   if (!found) throw new Error(`No ${type} ${id} on this scene`);
@@ -78,6 +107,14 @@ export function createCommands() {
     },
     setShapes: (id, shapes) => change({ type: "limit", id }, { shapes }),
 
+    /* ---- routes ------------------------------------------------- */
+    async createRoute({ name, layer, points, visible = "gm" }) {
+      const id = foundry.utils.randomID();
+      await writeRoute(id, { name, layer, points, visible });
+      return { id, undo: () => target({ type: "route", id }).delete() };
+    },
+    setPoints: (id, points) => change({ type: "route", id }, { points }),
+
     /* ---- places ------------------------------------------------- */
     async createPlace({ name, x, y, color = "#00f0ff", visible = "gm", influence = null }) {
       const [created] = await scene().createEmbeddedDocuments("Note", [{
@@ -91,10 +128,10 @@ export function createCommands() {
     },
     movePlace: (id, x, y) => change({ type: "place", id }, { x: Math.round(x), y: Math.round(y) }),
 
-    /* ---- both --------------------------------------------------- */
+    /* ---- limits, routes and places ------------------------------ */
     async update(ref, { name, color, layer, visible, fields, links, values, influence }) {
       const update = {};
-      if (name !== undefined) update[ref.type === "limit" ? "name" : "text"] = name;
+      if (name !== undefined) update[ref.type === "place" ? "text" : "name"] = name;
       if (color !== undefined) update[ref.type === "limit" ? "color" : `flags.${ID}.color`] = color;
       for (const [key, value] of Object.entries({ layer, visible, fields, links, influence })) {
         if (value !== undefined) update[`flags.${ID}.${key}`] = value;
@@ -114,10 +151,11 @@ export function createCommands() {
       const data = document.toObject();
       const name = document.documentName;
       await document.delete();
+      if (name === "Route") return () => writeRoute(ref.id, data.flags[ID]);
       return () => scene().createEmbeddedDocuments(name, [data], { keepId: true });
     },
 
-    /** The description page of a limit or place, made on first use. */
+    /** The description page of a limit, route or place, made on first use. */
     async describe(ref) {
       const document = target(ref);
       const existing = document.flags[ID]?.page;

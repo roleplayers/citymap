@@ -18,7 +18,8 @@ const WINDOW = ".application, .app";
 
 export function createShell({ t, camera, surface, store, registry, user, saveFilters }) {
   const history = createHistory();
-  const state = { open: false, edit: false, selection: null };
+  // The tool is a drawing under way: it takes the pointer and the keys first.
+  const state = { open: false, edit: false, selection: null, tool: null };
   let root = null;
   let parts = null;
   let drag = null;
@@ -89,6 +90,21 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     }
   }
 
+  const cursor = (name) => root?.setAttribute("data-cursor", name ?? "");
+
+  /**
+   * Start a drawing, ending one under way, or end it with nothing.
+   *
+   * @param {{click, doubleClick, hover, key, cancel}|null} tool
+   */
+  function useTool(tool) {
+    const old = state.tool;
+    state.tool = tool;
+    if (old && old !== tool) old.cancel();
+    cursor(tool ? "crosshair" : null);
+    redraw();
+  }
+
   function setEdit(on) {
     state.edit = on && canEdit();
     root.classList.toggle("cm-editing", state.edit);
@@ -116,12 +132,13 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
       parts.menu.hidden = parts.results.hidden = true;
       document.activeElement?.blur();
       if (event.button > 1) return;
-      const claim = event.button === 0 ? registry.first("grab", world(event), event) : null;
+      const claim = event.button === 0 && !state.tool ? registry.first("grab", world(event), event) : null;
       drag = { x: event.clientX, y: event.clientY, moved: false, claim };
       area.setPointerCapture(event.pointerId);
     });
     area.addEventListener("pointermove", (event) => {
       if (!drag) {
+        if (state.tool) return state.tool.hover(world(event), event);
         const [first] = registry.collect("hover", world(event), event);
         parts.where.textContent = first?.name ?? "—";
         area.classList.toggle("cm-pointing", !!first);
@@ -143,13 +160,16 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
       drag = null;
       area.classList.remove("cm-dragging");
       if (claim) claim.end?.(world(event), event, moved);
-      else if (!moved && event.button === 0 && !registry.ask("click", world(event), event)) select(null);
+      else if (moved || event.button !== 0) return;
+      else if (state.tool) state.tool.click(world(event), event);
+      else if (!registry.ask("click", world(event), event)) select(null);
     });
     area.addEventListener("pointercancel", () => {
       drag?.claim?.cancel?.();
       drag = null;
     });
     area.addEventListener("dblclick", (event) => {
+      if (state.tool) return state.tool.doubleClick();
       if (!registry.ask("doubleClick", world(event), event)) camera.zoom(2, event.clientX, event.clientY);
     });
     area.addEventListener("contextmenu", (event) => {
@@ -181,6 +201,7 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     event.preventDefault();
     if (typing) return event.target.blur();
     if (command) return undo();
+    if (state.tool?.key(event)) return;
     if (registry.ask("key", event)) return;
     if (event.altKey) return;
     if (event.code === "Escape") {
@@ -290,6 +311,7 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     state.open = false;
     state.edit = false;
     state.selection = null;
+    state.tool = null;
     window.removeEventListener("keydown", key, true);
     window.removeEventListener("keyup", swallow, true);
     registry.each("closed");
@@ -324,7 +346,8 @@ export function createShell({ t, camera, surface, store, registry, user, saveFil
     canEdit,
     setEdit,
     toggle: () => (state.open ? close() : open()),
-    cursor: (name) => root?.setAttribute("data-cursor", name ?? ""),
+    cursor,
+    useTool,
     /** The layer for markers kept at the edge of the screen. */
     markers: () => parts?.markers,
   };

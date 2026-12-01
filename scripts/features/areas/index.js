@@ -54,16 +54,41 @@ export function areasFeature({ t, store, shell, camera, surface, commands, apply
   }
 
   /* ---- drawing a new outline -------------------------------------- */
+  const tool = {
+    hover(world, event) {
+      sketch.cursor = sketchPoint(world, event);
+      shell.redraw();
+    },
+    click(world, event) {
+      const first = sketch.points.length >= 6 ? polygon.vertex(sketch.points, 0) : null;
+      if (first && Math.hypot(first.x - world.x, first.y - world.y) <= reach()) return finishSketch();
+      const p = sketchPoint(world, event);
+      sketch.points.push(p.x, p.y);
+      shell.redraw();
+    },
+    doubleClick() {},
+    key(event) {
+      if (event.code === "Enter") finishSketch();
+      else if (event.code === "Escape") endSketch();
+      else if (event.code === "Backspace") {
+        sketch.points.splice(-2);
+        shell.redraw();
+      } else return false;
+      return true;
+    },
+    cancel() {
+      sketch = null;
+    },
+  };
   function startSketch(into = null, hole = false) {
+    shell.useTool(tool);
     sketch = { points: [], cursor: null, into, hole };
-    shell.cursor("crosshair");
     shell.toast(t("SketchHint"));
     shell.redraw();
   }
   function endSketch() {
     sketch = null;
-    shell.cursor(null);
-    shell.redraw();
+    if (shell.state.tool === tool) shell.useTool(null);
   }
   async function finishSketch() {
     if (polygon.count(sketch.points) < 3) return shell.toast(t("ThreeCorners"));
@@ -118,12 +143,7 @@ export function areasFeature({ t, store, shell, camera, surface, commands, apply
       corner = null;
     },
 
-    hover(world, event) {
-      if (sketch) {
-        sketch.cursor = sketchPoint(world, event);
-        shell.redraw();
-        return [];
-      }
+    hover(world) {
       const area = at(world);
       if ((area?.id ?? null) !== hover) {
         hover = area?.id ?? null;
@@ -133,7 +153,7 @@ export function areasFeature({ t, store, shell, camera, surface, commands, apply
     },
 
     grab(world, event) {
-      if (!editing() || sketch || !selected) return [];
+      if (!editing() || !selected) return [];
       const handle = handleAt(selected.shapes, world.x, world.y, reach());
       if (handle) {
         const before = selected.shapes;
@@ -173,24 +193,13 @@ export function areasFeature({ t, store, shell, camera, surface, commands, apply
       return [];
     },
 
-    click(world, event) {
-      if (sketch) {
-        const first = sketch.points.length >= 6 ? polygon.vertex(sketch.points, 0) : null;
-        if (first && Math.hypot(first.x - world.x, first.y - world.y) <= reach()) finishSketch();
-        else {
-          const p = sketchPoint(world, event);
-          sketch.points.push(p.x, p.y);
-          shell.redraw();
-        }
-        return true;
-      }
+    click(world) {
       const area = at(world);
       if (!area) return false;
       shell.select({ type: "limit", id: area.id }, { frame: false });
       return true;
     },
     doubleClick(world) {
-      if (sketch) return true;
       const area = at(world);
       if (!area || editing()) return !!area;
       choose(area.id);
@@ -205,15 +214,6 @@ export function areasFeature({ t, store, shell, camera, surface, commands, apply
     },
 
     key(event) {
-      if (sketch) {
-        if (event.code === "Enter") finishSketch();
-        else if (event.code === "Escape") endSketch();
-        else if (event.code === "Backspace") {
-          sketch.points.splice(-2);
-          shell.redraw();
-        } else return false;
-        return true;
-      }
       if (editing() && selected && corner && ["Delete", "Backspace"].includes(event.code)) {
         removeCorner(corner);
         return true;
