@@ -2,6 +2,10 @@
 
 import { button, el } from "./dom.js";
 
+/** The plus beside a section's title, to make a new thing of that section. */
+export const addButton = (title, onclick, cls) =>
+  button("+", onclick, { class: `cm-add ${cls}`, title, "aria-label": title });
+
 /** A switch row: colour, name, count. */
 export const legendRow = ({ name, color, count, on, onclick, extra, data = {} }) =>
   el("button", {
@@ -35,7 +39,7 @@ export function createLegend({ t, sections }) {
       body.replaceChildren(
         ...sections()
           .sort((a, b) => a.order - b.order)
-          .map(({ title, nodes }) => el("section", {}, el("h3", {}, title), nodes)),
+          .map(({ title, add, nodes }) => el("section", {}, el("div", { class: "cm-head" }, el("h3", {}, title), add), nodes)),
       );
       body.scrollTop = scroll;
     },

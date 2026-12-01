@@ -155,3 +155,8 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 /* ---- the marker kept at the edge ---------------------------------- */
 #citymap .cm-markers { position: absolute; inset: 0; }
 #citymap button.cm-arrow { position: absolute; pointer-events: auto; font-size: 30px; color: var(--cm-signal); text-shadow: 0 0 10px var(--cm-signal); }
+
+/* ---- section titles ------------------------------------------------ */
+#citymap .cm-head { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
+#citymap button.cm-btn.cm-add { padding: 0; width: 24px; height: 22px; font: 18px/22px var(--cm-f-data); color: var(--cm-signal); clip-path: none; box-shadow: inset 0 0 0 1px var(--cm-signal); }
+#citymap button.cm-btn.cm-add:hover { background: var(--cm-signal); color: var(--cm-on-accent); }

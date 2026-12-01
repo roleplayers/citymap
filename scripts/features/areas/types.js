@@ -4,7 +4,7 @@ import { addItem, removeItem, updateItem } from "../../core/definition.js";
 import { setAll, toggleLayer } from "../../core/view.js";
 import { button, el } from "../../ui/dom.js";
 import { form } from "../../ui/form.js";
-import { legendRow } from "../../ui/legend.js";
+import { addButton, legendRow } from "../../ui/legend.js";
 
 // Offered while typing a name; any other name is as good.
 const SUGGESTIONS = ["Political", "Religious", "Geographic", "Economic", "Military", "Cultural", "Districts"];
@@ -68,11 +68,11 @@ export function createTypes({ t, store, shell, commands, apply }) {
   return (view, newLimit) => ({
     order: 10,
     title: t("Limits"),
+    add: shell.state.edit ? addButton(t("NewType"), () => edit(null), "cm-new-type") : null,
     nodes: [
       ...view.layers.map(row),
       el("div", { class: "cm-actions" },
         shell.state.edit ? button(t("NewLimit"), newLimit, { class: "cm-primary cm-new-area" }) : null,
-        shell.state.edit ? button(t("NewType"), () => edit(null), { class: "cm-new-type" }) : null,
         button(t("All"), () => apply(setAll(store.filters, view.layers, true))),
         button(t("None"), () => apply(setAll(store.filters, view.layers, false)))),
     ],

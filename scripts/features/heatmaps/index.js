@@ -6,7 +6,7 @@
 import { addItem, removeItem, updateItem } from "../../core/definition.js";
 import { button, el } from "../../ui/dom.js";
 import { form } from "../../ui/form.js";
-import { legendRow } from "../../ui/legend.js";
+import { addButton, legendRow } from "../../ui/legend.js";
 
 export function heatmapsFeature({ t, store, shell, commands, apply }) {
   function edit(heatmap) {
@@ -64,12 +64,8 @@ export function heatmapsFeature({ t, store, shell, commands, apply }) {
       return {
         order: 20,
         title: t("Heatmaps"),
-        nodes: [
-          ...view.heatmaps.map((heatmap) => row(view, heatmap)),
-          shell.state.edit
-            ? el("div", { class: "cm-actions" }, button(t("NewHeatmap"), () => edit(null), { class: "cm-new-heatmap" }))
-            : null,
-        ],
+        add: shell.state.edit ? addButton(t("NewHeatmap"), () => edit(null), "cm-new-heatmap") : null,
+        nodes: view.heatmaps.map((heatmap) => row(view, heatmap)),
       };
     },
   };
