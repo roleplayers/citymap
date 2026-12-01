@@ -51,9 +51,10 @@ export function registerSettings() {
 
 const key = (sceneId) => `${game.world.id}.${game.user.id}.${sceneId}`;
 
-export function readFilters(sceneId) {
-  const stored = game.settings.get(ID, "filters")[key(sceneId)];
-  return { ...emptyFilters(), ...stored };
+/** This user's choices on a map, over the state the map starts in. */
+export function readFilters(scene) {
+  const stored = game.settings.get(ID, "filters")[key(scene.id)];
+  return { ...emptyFilters(), ...scene.getFlag(ID, "start"), ...stored };
 }
 
 export function writeFilters(sceneId, filters) {

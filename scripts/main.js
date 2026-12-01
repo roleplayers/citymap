@@ -13,6 +13,7 @@ import { createCamera } from "./foundry/camera.js";
 import { createCommands } from "./foundry/commands.js";
 import { createDocuments } from "./foundry/documents.js";
 import { watchMap } from "./foundry/events.js";
+import { importPackage } from "./foundry/importer.js";
 import { isMap, readSnapshot } from "./foundry/repository.js";
 import { autoOpen, ID, readFilters, registerSettings, travelDefault, writeFilters } from "./foundry/settings.js";
 import { createRegistry } from "./registry.js";
@@ -26,7 +27,7 @@ let shell = null;
 let store = null;
 let returnTo = null; // the map this client left by a scene link
 
-const load = () => store.load(readSnapshot(canvas.scene), readFilters(canvas.scene.id));
+const load = () => store.load(readSnapshot(canvas.scene), readFilters(canvas.scene));
 
 /** Open map mode, offering the Gamemaster to set the scene up first. */
 async function open() {
@@ -52,6 +53,43 @@ async function open() {
 }
 
 const toggle = () => (shell?.state.open ? shell.close() : open());
+
+/** Make the map of a package, and take the Gamemaster to it. */
+async function runImport(path) {
+  ui.notifications.info(t("Importing"));
+  try {
+    const { scene, added } = await importPackage(path);
+    await scene.view();
+    ui.notifications.info(t("Imported", { name: scene.name, ...added }));
+    return added;
+  } catch (error) {
+    console.error("citymap |", error);
+    ui.notifications.error(t("ImportFailed", { error: error.message }));
+    return null;
+  }
+}
+
+async function askImport() {
+  const path = await foundry.applications.api.DialogV2.prompt({
+    window: { title: t("ImportTitle") },
+    content: `<p>${t("ImportBody")}</p><div class="form-group"><label>${t("ImportPath")}</label>`
+      + '<input type="text" name="path" placeholder="my-map/map.json" autofocus></div>',
+    ok: { label: t("Import"), callback: (event, button) => button.form.elements.path.value.trim() },
+    rejectClose: false,
+  });
+  if (path) await runImport(path);
+}
+
+Hooks.on("renderSceneDirectory", (app, element) => {
+  const actions = element.querySelector(".header-actions");
+  if (!game.user.isGM || !actions || actions.querySelector(".citymap-import")) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "citymap-import";
+  button.innerHTML = `<i class="fa-solid fa-map-location-dot"></i> ${t("ImportButton")}`;
+  button.addEventListener("click", askImport);
+  actions.append(button);
+});
 
 Hooks.once("init", () => {
   registerSettings();
@@ -120,6 +158,7 @@ Hooks.once("setup", () => {
     open,
     close: () => shell.close(),
     toggle,
+    importPackage: runImport,
     get isOpen() {
       return shell.state.open;
     },

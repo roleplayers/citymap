@@ -108,6 +108,9 @@ export function createPages(context) {
       const zone = seed && view.zones.find((z) => z.id === seed.layer);
       const faction = seed && view.factions.find((f) => f.id === seed.faction);
       const head = heading(type?.name ?? zone?.name ?? t("Place"), target.name);
+      const tags = target.type === "place" && !seed
+        ? view.types.filter((kind) => target.types.includes(kind.id))
+        : [];
       const route = target.type === "route" ? target : null;
       const body = [
         hero && !editing ? picture(hero.path, hero.label, context.enlarge, "cm-hero") : null,
@@ -117,6 +120,9 @@ export function createPages(context) {
           : null,
         el("div", { class: "cm-actions" }, actions),
         tools,
+        tags.length
+          ? el("div", { class: "cm-tags" }, tags.map((kind) => el("span", { class: "cm-tag", style: `--c:${kind.color}` }, kind.name)))
+          : null,
         route && view.scale
           ? el("div", { class: "cm-tags" }, el("span", { class: "cm-tag cm-length", style: `--c:${route.color}` }, far(route, view.scale)))
           : null,

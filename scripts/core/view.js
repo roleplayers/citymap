@@ -8,8 +8,11 @@ import { PERMISSIONS, includes, normalizePermissions } from "./audience.js";
 import { sharedWith } from "./mine.js";
 
 export const emptyFilters = () => ({
-  hidden: [], opacity: {}, heat: null, places: true, mine: true, factions: [], privatePins: false,
+  hidden: [], opacity: {}, heat: null, places: true, mine: true, factions: [], privatePins: false, hiddenTypes: [],
 });
+
+/** Stands, among the hidden types, for the places that have none. */
+export const UNTYPED = "";
 
 export const DEFAULTS = { mode: "both", overlap: "contested" };
 
@@ -57,9 +60,30 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
   const factions = (snapshot.definition.factions ?? []).filter((f) => allowed(f, user));
   const hiddenFactions = new Set(
     (snapshot.definition.factions ?? []).filter((f) => !allowed(f, user)).map((f) => f.id));
-  const places = (snapshot.places ?? []).filter((place) =>
-    allowed(place, user)
-    && !(place.influence && (hiddenZones.has(place.influence.layer) || hiddenFactions.has(place.influence.faction))));
+  const everyType = snapshot.definition.types ?? [];
+  const permittedTypes = everyType.filter((type) => allowed(type, user));
+  const typeById = new Map(permittedTypes.map((type) => [type.id, type]));
+  const named = new Set(everyType.map((type) => type.id));
+  const factionById = new Map(factions.map((f) => [f.id, f]));
+  const places = (snapshot.places ?? []).flatMap((place) => {
+    if (!allowed(place, user)) return [];
+    const seed = place.influence;
+    if (seed && (hiddenZones.has(seed.layer) || hiddenFactions.has(seed.faction))) return [];
+    const carried = (place.types ?? []).filter((id) => named.has(id));
+    const types = carried.map((id) => typeById.get(id)).filter(Boolean);
+    // A place whose every type is hidden from the user is hidden with them.
+    if (carried.length && !types.length) return [];
+    const [first] = types;
+    return [{
+      ...place,
+      types: types.map((type) => type.id),
+      // Its own colour and picture, else those of its first type or its faction.
+      look: {
+        color: first?.color ?? place.color,
+        icon: place.icon ?? first?.icon ?? factionById.get(seed?.faction)?.icon ?? null,
+      },
+    }];
+  });
   const defaults = { ...DEFAULTS, ...snapshot.defaults };
   // A hidden seed is left out, so it does not shape what a player sees.
   const zones = snapshot.definition.layers
@@ -75,6 +99,13 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     }));
   const seeded = new Set(zones.flatMap((zone) => zone.seeds.map((p) => p.id)));
   const plain = places.filter((place) => !seeded.has(place.id));
+  const off = new Set(filters.hiddenTypes ?? []);
+  const types = permittedTypes.map((type) => ({
+    ...type, on: !off.has(type.id), count: plain.filter((p) => p.types.includes(type.id)).length,
+  }));
+  const untyped = { on: !off.has(UNTYPED), count: plain.filter((p) => !p.types.length).length };
+  // A place shows while one of its types is on.
+  const switched = (place) => (place.types.length ? place.types.some((id) => !off.has(id)) : untyped.on);
   const permissions = snapshot.definition.permissions ?? normalizePermissions();
   const owners = snapshot.owners ?? [];
   const shared = sharedWith(owners, user, { permissions, countPrivate: filters.privatePins === true });
@@ -86,7 +117,9 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     attributes,
     // The attribute drawn as a heatmap.
     heat: attributes.find((a) => a.id === filters.heat) ?? null,
-    places: filters.places === false ? [] : plain,
+    places: filters.places === false ? [] : plain.filter(switched),
+    types,
+    untyped,
     zones,
     factions,
     // Whom a choice of players offers, and what this user may do with pins.
@@ -115,6 +148,14 @@ export function toggleLayer(filters, layers, id, { only = false } = {}) {
   else if (filters.hidden.includes(id)) hidden = filters.hidden.filter((l) => l !== id);
   else hidden = [...filters.hidden, id];
   return { ...filters, hidden };
+}
+
+/** Filters after a click on a place type; `only` leaves that one alone on. */
+export function toggleType(filters, types, id, { only = false } = {}) {
+  const ids = [...types.map((type) => type.id), UNTYPED];
+  const off = filters.hiddenTypes ?? [];
+  if (only) return { ...filters, hiddenTypes: ids.filter((other) => other !== id) };
+  return { ...filters, hiddenTypes: off.includes(id) ? off.filter((other) => other !== id) : [...off, id] };
 }
 
 /** All of some layers on or off, leaving the others as they are. */

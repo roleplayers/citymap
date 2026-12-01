@@ -3,6 +3,7 @@
 import { normalizeAudience } from "../core/audience.js";
 import { readDefinition } from "../core/definition.js";
 import { normalizeEntry, normalizeInfluence } from "../core/entry.js";
+import { picture } from "../core/icons.js";
 import { normalizeMine } from "../core/mine.js";
 import { normalizeRoute } from "../core/route.js";
 import { ID, influenceDefaults } from "./settings.js";
@@ -37,6 +38,8 @@ export function readPlace(note) {
     color: /^#[0-9a-f]{6}$/i.test(flags.color) ? flags.color : "#00f0ff",
     visible: normalizeAudience(flags.visible),
     influence: normalizeInfluence(flags.influence),
+    types: Array.isArray(flags.types) ? flags.types.filter((id) => typeof id === "string") : [],
+    icon: picture(flags.icon),
     ...normalizeEntry(flags),
   };
 }

@@ -32,6 +32,28 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
       audience("visible", item.visible, (visible) => update({ visible }))),
   ];
 
+  /* the types and the picture of a place */
+  const kinds = item.type === "place" && !item.influence && view.types.length
+    ? [
+        el("h3", {}, t("PlaceTypes")),
+        el("div", { class: "cm-types" }, view.types.map((type) =>
+          el("label", {},
+            el("input", {
+              type: "checkbox", name: `type-${type.id}`, checked: item.types.includes(type.id),
+              onchange: (e) => update({
+                types: e.target.checked ? [...item.types, type.id] : item.types.filter((id) => id !== type.id),
+              }),
+            }),
+            el("span", { style: `--c:${type.color}` }, type.name)))),
+      ]
+    : [];
+  const look = item.type === "place"
+    ? el("div", { class: "cm-field" }, el("span", {}, t("OwnPicture")),
+        el("div", { class: "cm-image" },
+          input(item.icon ?? "", (icon) => update({ icon: icon || null }), { name: "icon", type: "text" }),
+          button(t("Browse"), () => documents.pickImage((path) => update({ icon: path })), { class: "cm-data" })))
+    : null;
+
   /* free fields */
   const setField = (i, changes) => update({ fields: item.fields.map((f, j) => (j === i ? { ...f, ...changes } : f)) });
   const fields = [
@@ -103,5 +125,5 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
       ]
     : [];
 
-  return el("div", { class: "cm-editor" }, basics, influence, values, fields, links);
+  return el("div", { class: "cm-editor" }, basics, look, kinds, influence, values, fields, links);
 }

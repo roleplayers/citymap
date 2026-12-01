@@ -14,7 +14,7 @@ import { zonesLegend } from "./legend.js";
 
 const REACH = 13; // screen pixels
 
-export function zonesFeature({ t, store, shell, camera, surface, commands, apply, sceneGrid }) {
+export function zonesFeature({ t, store, shell, camera, surface, commands, documents, apply, sceneGrid }) {
   let hover = null;
   let selected = null;
   let moving = null; // { id, x, y } while dragged
@@ -74,6 +74,7 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, apply
   function draw(view) {
     paint(view);
     const pins = surface.graphics("seeds", 22);
+    const icons = surface.stamps("seed-icons", 23, shell.redraw);
     const labels = surface.labels("seed-names", 27);
     for (const { zone, seed } of seeds()) {
       const chosen = seed.id === selected;
@@ -82,14 +83,19 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, apply
         color: colorOf(seed.influence.faction),
         chosen,
         strong,
-        // A wider ring tells the Gamemaster that some players do not see it.
-        hidden: shell.canEdit() && restricted(seed.visible),
+        // While editing, a wider ring marks what some players do not see.
+        hidden: shell.state.edit && restricted(seed.visible),
         radius: zone.mode === "voronoi" ? 0 : reach(zone, seed.influence, view.scale),
+        pictured: !!seed.look.icon,
       });
+      if (seed.look.icon) {
+        icons.put(seed.id, seed.look.icon, seed.x, seed.y, surface.pixels(chosen || strong ? 34 : 24));
+      }
       if (chosen || strong) {
         surface.label(labels, seed.name, seed.x, seed.y + surface.pixels(24), { size: 12, font: "CM Tektur", color: chosen ? "#fcee0a" : "#ffffff" });
       }
     }
+    icons.done();
     const line = surface.graphics("measure", 55);
     if (measure?.from) drawMeasure(line, surface, measure.from, measure.to);
   }
@@ -127,7 +133,7 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, apply
     await shell.run(() => commands.editDefinition((d) => ({ ...d, scale })));
   }
 
-  const forms = createForms({ t, store, shell, commands });
+  const forms = createForms({ t, store, shell, commands, documents });
   const legend = zonesLegend({ t, store, shell, apply, forms, place, placing: () => placing, measure: startMeasure, useGrid });
 
   async function remove(id) {

@@ -161,6 +161,16 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 #citymap .cm-values > select { display: block; width: calc(100% - 32px); margin: 4px 16px; }
 #citymap .cm-drop { margin: 6px 16px; padding: 10px; border: 1px dashed var(--cm-data); color: var(--cm-dim); }
 
+/* ---- place types and pictures -------------------------------------- */
+#citymap .cm-image { display: flex; gap: 4px; align-items: center; min-width: 0; }
+#citymap .cm-image input { flex: 1; min-width: 0; }
+#citymap .cm-types { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 2px 16px; }
+#citymap .cm-types label { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; cursor: pointer; }
+#citymap .cm-types span { border-left: 4px solid var(--c); padding-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#citymap .cm-types input { appearance: auto; flex: none; position: static; width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--cm-signal); }
+#citymap .cm-types input::before, #citymap .cm-types input::after { content: none; }
+#citymap .cm-type { padding-left: 16px; }
+
 /* ---- who may -------------------------------------------------------- */
 #citymap .cm-audience { display: grid; gap: 3px; min-width: 0; align-self: start; }
 #citymap .cm-audience select { width: 100%; height: 30px; margin: 0; padding: 3px 8px; background: var(--cm-panel-2); color: var(--cm-bright); border: 1px solid var(--cm-line); border-radius: 0; font: 13px var(--cm-f-data); }

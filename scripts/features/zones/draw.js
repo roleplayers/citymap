@@ -37,18 +37,22 @@ export function drawTerritory(g, surface, { zone, seeds, cells, contested }, col
   g.lineStyle(0);
 }
 
-export function drawSeed(g, surface, seed, { color, chosen, strong, radius, hidden }) {
+export function drawSeed(g, surface, seed, { color, chosen, strong, radius, hidden, pictured }) {
   const px = surface.pixels;
   if (radius && (chosen || strong)) {
     g.lineStyle(px(1.5), 0xffffff, 0.7);
     g.drawCircle(seed.x, seed.y, radius);
   }
-  g.lineStyle(px(chosen ? 3 : 2), chosen ? SIGNAL : DARK, 1);
-  g.beginFill(hex(color), 1);
-  g.drawCircle(seed.x, seed.y, px(strong || chosen ? 10 : 7));
+  // A pictured pin keeps a disc behind its picture, ringed in its colour.
+  const size = pictured ? (strong || chosen ? 17 : 12) : strong || chosen ? 10 : 7;
+  g.lineStyle(px(chosen ? 3 : 2), chosen ? SIGNAL : pictured ? hex(color) : DARK, 1);
+  g.beginFill(pictured ? DARK : hex(color), 1);
+  g.drawCircle(seed.x, seed.y, px(size));
   g.endFill();
-  g.lineStyle(px(1.5), 0xffffff, hidden ? 0.9 : 0.5);
-  g.drawCircle(seed.x, seed.y, px(hidden ? 13 : 4));
+  if (hidden || !pictured) {
+    g.lineStyle(px(1.5), 0xffffff, hidden ? 0.9 : 0.5);
+    g.drawCircle(seed.x, seed.y, px(hidden ? size + 4 : 4));
+  }
   g.lineStyle(0);
 }
 

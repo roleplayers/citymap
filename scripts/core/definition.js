@@ -7,6 +7,7 @@
 import { COMBINES, REACHES, normalizeValues } from "./attributes.js";
 import { normalizeAudience, normalizePermissions } from "./audience.js";
 import { MODES } from "./geometry/influence.js";
+import { picture } from "./icons.js";
 import { normalizeScale } from "./scale.js";
 
 export const VERSION = 2;
@@ -21,6 +22,7 @@ export const createDefinition = () => ({
   layers: defaultLayers(),
   attributes: [],
   factions: [],
+  types: [],
   permissions: normalizePermissions(),
 });
 
@@ -54,6 +56,8 @@ const normalizeFaction = (faction) => ({
   name: String(faction.name || faction.id),
   color: colorOr(faction.color, "#ff2a6d"),
   visible: normalizeAudience(faction.visible),
+  // A picture for its pins; null draws a dot of its colour.
+  icon: picture(faction.icon),
   values: normalizeValues(faction.values),
 });
 
@@ -106,6 +110,16 @@ function normalizeAttribute(attribute) {
   };
 }
 
+// A type of place: a colour and a picture its places show on the map.
+const normalizeType = (type) => ({
+  ...type,
+  id: type.id,
+  name: String(type.name || type.id),
+  color: colorOr(type.color, "#00f0ff"),
+  icon: picture(type.icon),
+  visible: normalizeAudience(type.visible),
+});
+
 const unique = (list) => {
   const seen = new Set();
   return list.filter((item) => item?.id && !seen.has(item.id) && seen.add(item.id));
@@ -131,9 +145,10 @@ export function readDefinition(stored) {
   // Saving a flag merges it, so a migrated map keeps its old list in storage.
   delete data.heatmaps;
   const factions = unique(Array.isArray(data.factions) ? data.factions : []).map(normalizeFaction);
+  const types = unique(Array.isArray(data.types) ? data.types : []).map(normalizeType);
   return {
     definition: {
-      ...data, version, scale: normalizeScale(data.scale), layers, attributes, factions,
+      ...data, version, scale: normalizeScale(data.scale), layers, attributes, factions, types,
       permissions: normalizePermissions(data.permissions),
     },
     readOnly,
@@ -155,7 +170,9 @@ function freeId(list, name, fallback) {
   return id;
 }
 
-const NORMALIZE = { layers: normalizeLayer, attributes: normalizeAttribute, factions: normalizeFaction };
+const NORMALIZE = {
+  layers: normalizeLayer, attributes: normalizeAttribute, factions: normalizeFaction, types: normalizeType,
+};
 
 /**
  * A definition with a new item, and the item made. A layer is a limit type
@@ -164,7 +181,7 @@ const NORMALIZE = { layers: normalizeLayer, attributes: normalizeAttribute, fact
 export function addItem(definition, list, data) {
   const items = definition[list] ?? [];
   const kind = list === "layers" ? { kind: KINDS[data.kind] ? data.kind : "areas" } : {};
-  const fallback = { layers: "type", attributes: "attribute", factions: "faction" }[list];
+  const fallback = { layers: "type", attributes: "attribute", factions: "faction", types: "type" }[list];
   const item = NORMALIZE[list]({ ...data, ...kind, id: freeId(items, data.name, fallback) });
   return { definition: { ...definition, [list]: [...items, item] }, item };
 }

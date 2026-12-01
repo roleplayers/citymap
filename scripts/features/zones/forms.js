@@ -6,7 +6,7 @@ import { calibrate } from "../../core/scale.js";
 import { form } from "../../ui/form.js";
 import { valueField } from "../../ui/values.js";
 
-export function createForms({ t, store, shell, commands }) {
+export function createForms({ t, store, shell, commands, documents }) {
   const labels = () => ({ save: t("Save"), remove: t("Delete"), close: t("Close") });
   const open = (spec) => {
     shell.select(null);
@@ -59,6 +59,7 @@ export function createForms({ t, store, shell, commands }) {
         fields: [
           { name: "name", label: t("Name"), value: faction?.name ?? "", required: true, maxLength: 60 },
           { name: "color", label: t("Colour"), type: "color", value: faction?.color ?? "#ff2a6d" },
+          { name: "icon", label: t("OwnPicture"), type: "image", value: faction?.icon ?? "", pick: documents.pickImage },
           { name: "visible", label: t("VisibleTo"), type: "audience", value: faction?.visible ?? "all", players: store.view.players },
         ],
         remove: faction && !used ? () => write((d) => removeItem(d, "factions", faction.id)) : null,

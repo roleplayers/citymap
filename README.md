@@ -151,6 +151,25 @@ leads back to the map.
 
 Places that fall inside a limit are listed on its page.
 
+## Types and pictures of places
+
+A **place type** has a colour, a picture and a visibility: create it with the
+**+** beside **Places** (Edit map). Pick one of the module's glyphs or a picture
+of your own. A place takes one or more types on its page, and may have its own
+picture. Click a type in the legend to switch its places off; `Alt` + click shows
+only that one. A faction may have a picture too, shown on its influence pins. A
+type hidden from a player hides the places that have no other type.
+
+## Map packages
+
+**Import City Map**, at the top of the Scenes sidebar, makes a whole map of a
+package: a folder in your data folder holding `map.json` and its pictures, with
+the scene, limits, places, influence pins, routes and journals. Importing again
+adds only what is missing and changes nothing you already have; something you
+deleted comes back.
+
+The module ships no map and no book content.
+
 ## Who sees what
 
 Limit types, limits, route types, routes, zones, factions, places, attributes,

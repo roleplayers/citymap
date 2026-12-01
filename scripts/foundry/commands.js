@@ -70,11 +70,14 @@ function ownership(visible) {
 async function followVisibility(document, visible) {
   const uuid = document.flags[ID]?.page;
   const page = uuid ? await fromUuid(uuid) : null;
-  const entry = page?.parent;
-  if (!entry?.flags?.[ID]?.owned) return;
+  if (!page) return;
+  // A journal the module made follows as a whole. Another page follows alone, if
+  // its limit or place says so; that holds for a journal the world already had.
+  const followed = page.parent?.flags?.[ID]?.owned ? page.parent : document.flags[ID]?.follows ? page : null;
+  if (!followed) return;
   // The whole table is replaced, so that a player taken off the list loses it.
-  const kept = Object.fromEntries(Object.entries(entry.ownership).filter(([id]) => game.users.get(id)?.isGM));
-  await entry.update({ ownership: { ...kept, ...ownership(visible) } }, { diff: false, recursive: false });
+  const kept = Object.fromEntries(Object.entries(followed.ownership).filter(([id]) => game.users.get(id)?.isGM));
+  await followed.update({ ownership: { ...kept, ...ownership(visible) } }, { diff: false, recursive: false });
 }
 
 async function folder() {
@@ -140,11 +143,11 @@ export function createCommands() {
     movePlace: (id, x, y) => change({ type: "place", id }, { x: Math.round(x), y: Math.round(y) }),
 
     /* ---- limits, routes and places ------------------------------ */
-    async update(ref, { name, color, layer, visible, fields, links, values, influence }) {
+    async update(ref, { name, color, layer, visible, fields, links, values, influence, types, icon }) {
       const update = {};
       if (name !== undefined) update[ref.type === "place" ? "text" : "name"] = name;
       if (color !== undefined) update[ref.type === "limit" ? "color" : `flags.${ID}.color`] = color;
-      for (const [key, value] of Object.entries({ layer, visible, fields, links, influence })) {
+      for (const [key, value] of Object.entries({ layer, visible, fields, links, influence, types, icon })) {
         if (value !== undefined) update[`flags.${ID}.${key}`] = value;
       }
       for (const [key, value] of Object.entries(values ?? {})) update[`flags.${ID}.values.${key}`] = value;

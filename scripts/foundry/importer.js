@@ -1,0 +1,56 @@
+/*
+ * Makes a map of a package: folders, journals, the scene and what lies on it.
+ * Only what is missing is made.
+ */
+
+import { folderOf, mergeDefinition, missing, readPackage } from "../core/package.js";
+import { ID } from "./settings.js";
+
+const ids = (collection) => new Set(collection.map((document) => document.id));
+
+async function create(Kind, data, collection) {
+  const wanted = missing(data, ids(collection.contents));
+  if (wanted.length) await Kind.createDocuments(wanted, { keepId: true });
+  return wanted.length;
+}
+
+async function embed(scene, name, data, collection) {
+  const wanted = missing(data, ids(collection.contents));
+  if (wanted.length) await scene.createEmbeddedDocuments(name, wanted, { keepId: true });
+  return wanted.length;
+}
+
+/**
+ * @param {string} path - map.json, from the data folder
+ * @returns {Promise<{scene: object, added: object}>}
+ */
+export async function importPackage(path) {
+  const response = await fetch(foundry.utils.getRoute(path), { cache: "no-store" });
+  if (!response.ok) throw new Error(`No file at ${path}`);
+  const data = readPackage(await response.json(), folderOf(path));
+  const added = {
+    folders: await create(Folder, data.folders, game.folders),
+    journals: await create(JournalEntry, data.journals, game.journal),
+    scene: 0, regions: 0, notes: 0, routes: 0,
+  };
+
+  let scene = game.scenes.get(data.scene._id);
+  if (!scene) {
+    // `start` is what the map shows until a user chooses.
+    const flags = { definition: data.definition, ...(data.start ? { start: data.start } : {}) };
+    scene = await Scene.create({ ...data.scene, flags: { ...data.scene.flags, [ID]: flags } }, { keepId: true });
+    added.scene = 1;
+  } else {
+    const merged = mergeDefinition(scene.getFlag(ID, "definition"), data.definition);
+    await scene.setFlag(ID, "definition", merged);
+  }
+  added.regions = await embed(scene, "Region", data.regions, scene.regions);
+  added.notes = await embed(scene, "Note", data.notes, scene.notes);
+  const there = scene.getFlag(ID, "routes") ?? {};
+  const routes = Object.entries(data.routes).filter(([id]) => !there[id]);
+  if (routes.length) {
+    await scene.update(Object.fromEntries(routes.map(([id, route]) => [`flags.${ID}.routes.${id}`, route])));
+  }
+  added.routes = routes.length;
+  return { scene, added };
+}

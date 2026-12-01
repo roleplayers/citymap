@@ -6,6 +6,12 @@ import { button, el } from "./dom.js";
 function control({ name, type = "text", value = "", options, suggestions, ...rest }) {
   // An audience takes the translator, the players and its choices with it.
   if (type === "audience") return audienceField({ name, value, ...rest });
+  if (type === "image") {
+    const { pick, t, label, ...props } = rest;
+    const input = el("input", { name, type: "text", value, ...props });
+    return el("div", { class: "cm-image" }, input,
+      button(t("Browse"), () => pick((path) => (input.value = path)), { class: "cm-data" }));
+  }
   if (options) {
     return el("select", { name }, options.map(([id, text]) => el("option", { value: id, selected: id === value }, text)));
   }
@@ -46,7 +52,7 @@ export function form({ t, kicker, title, fields, save, cancel, remove, labels, e
   const root = el("form", { class: "cm-form", onsubmit: submit },
     button("✕", cancel, { class: "cm-close", title: labels.close }),
     heading(kicker, title),
-    fields.map((spec) => (spec.type === "audience"
+    fields.map((spec) => (["audience", "image"].includes(spec.type)
       // Several controls cannot share one label.
       ? el("div", { class: "cm-field" }, el("span", {}, spec.label), control({ ...spec, t: spec.t ?? t }))
       : field(spec.label, control(spec)))),
