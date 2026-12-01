@@ -6,6 +6,7 @@ import { codexFeature } from "./features/codex/index.js";
 import { heatmapsFeature } from "./features/heatmaps/index.js";
 import { mineFeature } from "./features/mine/index.js";
 import { placesFeature } from "./features/places/index.js";
+import { zonesFeature } from "./features/zones/index.js";
 import { createCamera } from "./foundry/camera.js";
 import { createCommands } from "./foundry/commands.js";
 import { createDocuments } from "./foundry/documents.js";
@@ -96,10 +97,11 @@ Hooks.once("setup", () => {
     shell.close();
     if (await documents.travel(link.uuid)) ui.notifications.info(t("ReturnHint"));
   };
-  const parts = { t, store, shell, camera, surface, registry, commands, documents, user, apply, travel, travelDefault };
+  const sceneGrid = () => canvas.scene.grid;
+  const parts = { t, store, shell, camera, surface, registry, commands, documents, user, apply, travel, travelDefault, sceneGrid };
 
   // The order decides who answers the pointer first: pins lie above limits.
-  for (const feature of [mineFeature, placesFeature, areasFeature, heatmapsFeature, codexFeature]) {
+  for (const feature of [mineFeature, placesFeature, zonesFeature, areasFeature, heatmapsFeature, codexFeature]) {
     registry.add(feature(parts));
   }
 

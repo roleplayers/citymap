@@ -71,5 +71,27 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
       ]
     : [];
 
-  return el("div", { class: "cm-editor" }, basics, values, fields, links);
+  /* influence: a place becomes a seed by choosing a zone and a faction */
+  const seed = item.influence;
+  const zone = seed && view.zones.find((z) => z.id === seed.layer);
+  const influence = item.type === "place" && view.zones.length && view.factions.length
+    ? [
+        el("h3", {}, t("Influence")),
+        field(t("Zone"), select(seed?.layer ?? "", [["", t("NoZone")], ...view.zones.map((z) => [z.id, z.name])],
+          (layer) => update({ influence: layer ? { layer, faction: seed?.faction ?? view.factions[0].id, radius: seed?.radius ?? null } : null }), { name: "zone" })),
+        seed
+          ? field(t("Faction"), select(seed.faction, view.factions.map((f) => [f.id, f.name]),
+              (faction) => update({ influence: { ...seed, faction } }), { name: "faction" }))
+          : null,
+        seed && zone?.radiusPerPin
+          ? field(view.scale ? `${t("Radius")} (${view.scale.units})` : t("Radius"), el("input", {
+              type: "number", step: "any", min: 0, name: "radius", value: seed.radius ?? "", placeholder: String(zone.radius),
+              "data-base": String(seed.radius ?? ""),
+              onchange: (e) => update({ influence: { ...seed, radius: Number(e.target.value) > 0 ? Number(e.target.value) : null } }),
+            }))
+          : null,
+      ]
+    : [];
+
+  return el("div", { class: "cm-editor" }, basics, influence, values, fields, links);
 }

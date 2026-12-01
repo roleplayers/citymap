@@ -160,3 +160,10 @@ body.citymap-sidebar #citymap .cm-zoom { right: 372px; }
 #citymap .cm-head { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
 #citymap button.cm-btn.cm-add { padding: 0; width: 24px; height: 22px; font: 18px/22px var(--cm-f-data); color: var(--cm-signal); clip-path: none; box-shadow: inset 0 0 0 1px var(--cm-signal); }
 #citymap button.cm-btn.cm-add:hover { background: var(--cm-signal); color: var(--cm-on-accent); }
+
+/* ---- influence ------------------------------------------------------ */
+#citymap .cm-mode { padding: 0 14px 4px 44px; font: 12px var(--cm-f-data); color: var(--cm-dim); }
+#citymap .cm-faction { padding-left: 16px; }
+#citymap button.cm-btn.cm-icon.cm-on, #citymap button.cm-icon.cm-on { background: var(--cm-signal); color: var(--cm-on-accent); }
+#citymap .cm-tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 16px; }
+#citymap .cm-tag { font: 12px var(--cm-f-data); padding: 1px 8px; border: 1px solid var(--c, var(--cm-data)); border-left-width: 5px; }

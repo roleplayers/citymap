@@ -33,7 +33,7 @@ Switch **Edit map** on:
 
 | Action                      | How                                             |
 | --------------------------- | ----------------------------------------------- |
-| New type, or change one     | **New type**, or the pencil beside it           |
+| New type, or change one     | The **+** beside **Limits**, or the pencil      |
 | Draw a limit                | **New limit**, click the corners, `Enter`       |
 | Move a corner               | Drag a square handle                            |
 | Add a corner                | Drag a small handle in the middle of an edge    |
@@ -44,8 +44,37 @@ Switch **Edit map** on:
 | Undo                        | `Ctrl` + `Z`                                    |
 
 A **heatmap** is a number per limit shown as a colour scale: security, wealth,
-faith. Create it with **New heatmap**, give each limit its value on its page, and
+faith. Create it with the **+** beside **Heatmaps**, give each limit its value on its page, and
 click it in the legend. A new heatmap is the Gamemaster's until shared.
+
+## Zones of influence
+
+Territory computed from pins: gangs, armies, guilds, faiths. Switch **Edit map**
+on:
+
+| Action                    | How                                                           |
+| ------------------------- | ------------------------------------------------------------- |
+| New zone                  | The **+** beside **Influence**                                |
+| New faction               | **New faction**                                               |
+| Set the scale             | **Calibrate scale**: click two points and type their distance |
+| Place pins of a faction   | The **⊕** beside it, then click the map; `Esc` ends           |
+| Move a pin                | Drag it; the borders follow                                   |
+| Remove a pin              | Right click it, or select it and press `Delete`               |
+| Radius of one pin         | On the pin's page                                             |
+
+Each zone has a **mode**:
+
+| Mode             | Territory                                                              |
+| ---------------- | ---------------------------------------------------------------------- |
+| Radius           | Each pin reaches a circle; factions overlap                            |
+| Voronoi          | The whole map goes to the nearest pin; no scale needed                 |
+| Radius + Voronoi | Borders between neighbours, cut at each pin's radius. A stronger pin pushes the border and can swallow a weak one |
+
+With a radius, **contested ground** (where two factions both reach) is hatched in
+both colours, or left as colours only. The module settings give the default mode
+and overlap; a zone may set its own. A new zone is the Gamemaster's until shared,
+and a hidden pin does not shape what players see. Every player can switch zones
+and factions on and off.
 
 ## Pages
 

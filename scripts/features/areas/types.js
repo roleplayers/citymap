@@ -24,7 +24,7 @@ export function createTypes({ t, store, shell, commands, apply }) {
         { name: "labels", label: t("ShowNames"), type: "checkbox", value: type?.labels ?? true },
       ],
       cancel: () => shell.panel(null),
-      remove: type && !count && store.snapshot.definition.layers.length > 1
+      remove: type && !count && store.view.layers.length > 1
         ? async () => {
             shell.panel(null);
             await shell.run(() => commands.editDefinition((d) => removeItem(d, "layers", type.id)));

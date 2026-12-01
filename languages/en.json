@@ -6,7 +6,11 @@
       "AutoOpen": "Open map scenes in map mode",
       "AutoOpenHint": "A scene set up as a City Map opens full screen for everyone.",
       "Travel": "Who may travel through scene links",
-      "TravelHint": "The default; each scene link may set its own."
+      "TravelHint": "The default; each scene link may set its own.",
+      "Mode": "Influence: default mode",
+      "ModeHint": "How territory grows from influence pins; each zone may set its own.",
+      "Overlap": "Influence: default overlap",
+      "OverlapHint": "Where two factions both reach, for the modes with a radius."
     },
     "SetUpTitle": "City Map",
     "SetUpBody": "Set this scene up as a City Map? Nothing on the scene is changed or removed.",
@@ -26,7 +30,7 @@
     "Close": "Close",
     "Back": "Back (Alt+Left)",
     "Forward": "Forward (Alt+Right)",
-    "Search": "/  search limits, places, pins...",
+    "Search": "/  search limits, places, factions, pins...",
     "NothingFound": "Nothing found.",
     "Hints": "drag move · wheel zoom · click read · right click mark · / search · L legend · F whole map · Esc back",
     "ZoomIn": "Zoom in",
@@ -98,7 +102,11 @@
     "SharedWith": "Shared with",
     "Private": "Only me",
     "Party": "The party",
-    "Share": { "private": "only me", "party": "party", "gm": "GM" },
+    "Share": {
+      "private": "only me",
+      "party": "party",
+      "gm": "GM"
+    },
     "SetMarker": "Set marker",
     "ShareMarker": "Show my marker to the party",
     "KeepMarker": "Keep my marker to myself",
@@ -143,6 +151,40 @@
     "PartOf": "Part of",
     "NextTo": "Next to",
     "Nearby": "Nearby",
-    "CloseImage": "Click to close"
+    "CloseImage": "Click to close",
+    "Influence": "Influence",
+    "NewZone": "New zone",
+    "EditZone": "Edit this zone",
+    "Zone": "Zone",
+    "NoZone": "None",
+    "Mode": "Mode",
+    "Modes": {
+      "radius": "Radius",
+      "voronoi": "Voronoi",
+      "both": "Radius + Voronoi"
+    },
+    "Overlap": "Overlap",
+    "Overlaps": {
+      "contested": "Show contested ground",
+      "owner": "Colours only"
+    },
+    "ModuleSetting": "Module setting",
+    "Radius": "Radius",
+    "RadiusPerPin": "A radius per pin",
+    "Faction": "Faction",
+    "NewFaction": "New faction",
+    "EditFaction": "Edit this faction",
+    "PlaceSeeds": "Place influence pins",
+    "PlacingHint": "Click the map to place pins of {name}. Esc ends.",
+    "RemoveSeed": "Remove influence pin",
+    "Scale": "Scale",
+    "NoScale": "The map has no scale yet.",
+    "NeedsScale": "set the scale",
+    "Calibrate": "Calibrate scale",
+    "UseGrid": "Use scene grid",
+    "Distance": "Distance",
+    "Units": "Units",
+    "BadScale": "That is not a usable scale",
+    "MeasureHint": "Click two points whose distance you know. Esc cancels."
   }
 }

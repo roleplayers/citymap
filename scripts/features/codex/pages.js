@@ -11,10 +11,13 @@ import { linkSections, picture } from "./links.js";
 const section = (title, nodes) =>
   nodes.length ? el("section", { "data-group": title }, el("h3", {}, title), nodes) : null;
 
+// Influence seeds are not listed among places: they are many and unnamed.
+const plain = (places) => places.filter((p) => !p.influence);
+
 // Turn the names of other pages found in a text into links.
 function linkNames(box, view, self, go) {
   const names = new Map(
-    [...view.all.places, ...view.all.areas]
+    [...plain(view.all.places), ...view.all.areas]
       .filter((i) => i.id !== self)
       .map((i) => [i.name, { type: i.type, id: i.id }]),
   );
@@ -85,7 +88,7 @@ export function createPages(context) {
           view.all.areas.filter((a) => a.layer === layer.id)
             .sort((a, b) => a.name.localeCompare(b.name))
             .map((a) => toItem(a)))),
-        section(t("Places"), [...view.all.places].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 200).map((p) => toItem(p))));
+        section(t("Places"), plain(view.all.places).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 200).map((p) => toItem(p))));
     },
 
     /** Everything about a limit or a place that this user may see. */
@@ -93,7 +96,10 @@ export function createPages(context) {
       const entry = entryFor(target, user());
       const type = target.type === "limit" ? view.layers.find((l) => l.id === target.layer) : null;
       const hero = entry.links.find((l) => l.type === "image");
-      const head = heading(type?.name ?? t("Place"), target.name);
+      const seed = target.influence;
+      const zone = seed && view.zones.find((z) => z.id === seed.layer);
+      const faction = seed && view.factions.find((f) => f.id === seed.faction);
+      const head = heading(type?.name ?? zone?.name ?? t("Place"), target.name);
       const body = [
         hero && !editing ? picture(hero.path, hero.label, context.enlarge, "cm-hero") : null,
         head,
@@ -103,11 +109,18 @@ export function createPages(context) {
       ];
       if (editing) return el("div", {}, body, description(target, view, true), editor);
 
-      const inside = target.type === "limit" ? placesIn(target, view.all.places) : [];
+      const inside = target.type === "limit" ? placesIn(target, plain(view.all.places)) : [];
       const around = target.type === "limit" ? neighbours(target, view.all.areas) : [];
       const here = target.type === "place" ? limitsAt(view.all.areas, target) : [];
       return el("div", {},
         body,
+        faction
+          ? el("div", { class: "cm-tags" },
+              el("span", { class: "cm-tag", style: `--c:${faction.color}` }, faction.name),
+              view.scale && zone.mode !== "voronoi"
+                ? el("span", { class: "cm-tag" }, `${zone.radiusPerPin && seed.radius ? seed.radius : zone.radius} ${view.scale.units}`)
+                : null)
+          : null,
         heat(target, view),
         facts(entry),
         description(target, view, false),
@@ -115,7 +128,7 @@ export function createPages(context) {
         section(t("PlacesHere"), inside.map((p) => toItem(p))),
         section(t("PartOf"), here.map((a) => toItem(a, view.layers.find((l) => l.id === a.layer)?.name))),
         section(t("NextTo"), around.map((a) => toItem(a))),
-        section(t("Nearby"), target.type === "place" ? nearby(target, view.all.places).map((p) => toItem(p)) : []));
+        section(t("Nearby"), target.type === "place" ? nearby(target, plain(view.all.places)).map((p) => toItem(p)) : []));
     },
   };
 }
