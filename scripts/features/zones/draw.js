@@ -9,19 +9,22 @@ const SIGNAL = 0xfcee0a;
 export function drawTerritory(g, surface, { zone, seeds, cells, contested }, colorOf, shown, faded) {
   const px = surface.pixels;
   const alpha = (faded ? 0.18 : 0.3) * zone.opacity;
-  cells.forEach((cell, i) => {
+  // A seed's ground may come in parts, where its limit cuts it.
+  cells.forEach((parts, i) => {
     const { faction } = seeds[i];
-    if (!cell.length || !shown(faction)) return;
+    if (!shown(faction)) return;
     const color = hex(colorOf(faction));
-    g.lineStyle(0);
-    g.beginFill(color, alpha);
-    g.drawPolygon(flat(cell));
-    g.endFill();
-    // Only the sides facing another faction or open ground are drawn.
-    g.lineStyle(px(2), color, zone.opacity);
-    for (const { from, to } of borders(cell, seeds, faction)) {
-      g.moveTo(from.x, from.y);
-      g.lineTo(to.x, to.y);
+    for (const cell of parts) {
+      g.lineStyle(0);
+      g.beginFill(color, alpha);
+      g.drawPolygon(flat(cell));
+      g.endFill();
+      // Only the sides facing another faction or open ground are drawn.
+      g.lineStyle(px(2), color, zone.opacity);
+      for (const { from, to } of borders(cell, seeds, faction)) {
+        g.moveTo(from.x, from.y);
+        g.lineTo(to.x, to.y);
+      }
     }
   });
   for (const { polygon, a, b } of contested) {

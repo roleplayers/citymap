@@ -29,7 +29,7 @@ function fill(g, shapes, color, alpha) {
   if (open) g.endFill();
 }
 
-export function drawAreas(surface, areas, { heat, hover, selected, edit, vertexIndex, tag }) {
+export function drawAreas(surface, areas, { heat, shaded, hover, selected, edit, vertexIndex, tag }) {
   const g = surface.graphics("areas", 0);
   const labels = surface.labels("area-names", 5);
   const px = surface.pixels;
@@ -41,7 +41,8 @@ export function drawAreas(surface, areas, { heat, hover, selected, edit, vertexI
     const color = hex(value === null ? area.color : heatColor(heat, value));
     const strong = isSelected || isHover;
     // Under a heatmap, a limit without a value steps back.
-    const base = !heat ? 0.14 : value === null ? 0.04 : 0.6;
+    // Under a shaded heatmap the shading speaks, and limits keep their outline.
+    const base = !heat ? 0.14 : shaded ? 0 : value === null ? 0.04 : 0.6;
     g.lineStyle(px(strong ? 4 : 2), isSelected ? SIGNAL : color, strong ? 1 : area.opacity * (heat && value === null ? 0.4 : 1));
     fill(g, shapes, color, Math.min(0.75, base + (strong ? 0.12 : 0)) * area.opacity);
     const at = labelPoint(shapes);

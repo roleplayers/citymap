@@ -70,6 +70,33 @@ export function createMapSurface() {
     },
     pixels: (n) => n / canvas.stage.scale.x,
     /**
+     * A picture made of one pixel per grid cell, stretched over its grid and
+     * smoothed; null hides the layer.
+     *
+     * @param {{grid: object, rgba: Uint8ClampedArray}|null} image
+     */
+    raster(name, order, image, alpha = 1) {
+      const container = part(name, order, PIXI.Container);
+      container.visible = !!image;
+      if (!image) return;
+      container.alpha = alpha;
+      if (container.image === image) return;
+      container.image = image;
+      const { grid, rgba } = image;
+      let { sheet } = container;
+      if (sheet?.element.width !== grid.cols || sheet.element.height !== grid.rows) {
+        sheet?.sprite.destroy({ texture: true, baseTexture: true });
+        const element = Object.assign(document.createElement("canvas"), { width: grid.cols, height: grid.rows });
+        const texture = PIXI.Texture.from(element);
+        texture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
+        sheet = container.sheet = { element, sprite: container.addChild(new PIXI.Sprite(texture)) };
+      }
+      sheet.element.getContext("2d").putImageData(new ImageData(rgba, grid.cols, grid.rows), 0, 0);
+      sheet.sprite.texture.baseTexture.update();
+      sheet.sprite.position.set(grid.x, grid.y);
+      sheet.sprite.scale.set(grid.cell);
+    },
+    /**
      * A layer of pictures, kept from one drawing to the next. Put every one
      * that shows, then call done; `ready` asks for another drawing once a
      * picture arrives.
@@ -104,6 +131,8 @@ export function createMapSurface() {
       if (canvas.notes) canvas.notes.visible = !hidden;
     },
     destroy() {
+      // The textures of shadings are the module's own, and go with them.
+      for (const part of parts.values()) part.sheet?.sprite.destroy({ texture: true, baseTexture: true });
       if (root && !root.destroyed) root.destroy({ children: true });
       root = null;
       parts.clear();

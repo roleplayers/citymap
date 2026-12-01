@@ -121,7 +121,7 @@ export function areasFeature({ t, store, shell, camera, surface, commands, apply
 
   return {
     draw(view) {
-      drawAreas(surface, view.areas, { heat: view.heat, hover, selected, edit: editing(), vertexIndex: corner, tag: (area) => (shell.canEdit() ? mark(t, area.visible) : "") });
+      drawAreas(surface, view.areas, { heat: view.heat, shaded: view.filters.shaded, hover, selected, edit: editing(), vertexIndex: corner, tag: (area) => (shell.canEdit() ? mark(t, area.visible) : "") });
       drawSketch(surface, sketch);
     },
     selected(route, { frame: move = true } = {}) {

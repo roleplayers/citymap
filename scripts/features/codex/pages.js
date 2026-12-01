@@ -5,6 +5,7 @@ import { entryFor } from "../../core/entry.js";
 import { along, length } from "../../core/geometry/line.js";
 import { createMentions } from "../../core/mentions.js";
 import { limitsAt, limitsCrossed, nearby, neighbours, placesIn, routesThrough } from "../../core/places.js";
+import { limitStats } from "../../core/stats.js";
 import { button, el } from "../../ui/dom.js";
 import { heading } from "../../ui/form.js";
 import { meters } from "../../ui/meters.js";
@@ -85,6 +86,37 @@ export function createPages(context) {
       ? el("dl", {}, entry.fields.flatMap((f) => [el("dt", {}, f.label), el("dd", {}, f.value)]))
       : null;
 
+  const percent = (share) => `${Math.round(share * 100)}%`;
+  let statsOpen = false;
+
+  /** Who holds how much of a limit, and how its attributes run across it. */
+  function statistics(area, view) {
+    const { zones, attributes } = limitStats(view, area);
+    if (!zones.length && !attributes.length) return null;
+    const bar = (name, share, color, extra = {}) =>
+      el("div", { class: "cm-share", ...extra },
+        el("span", {}, name), el("em", {}, percent(share)),
+        el("i", {}, el("s", { style: `width:${share * 100}%;background:${color}` })));
+    // Folded, it still says who dominates, and leaves the page to the text.
+    const lead = zones[0] && view.factions.find((f) => f.id === zones[0].shares[0].faction);
+    return el("details", { "data-group": "Statistics", class: "cm-stats", open: statsOpen, ontoggle: (e) => (statsOpen = e.target.open) },
+      el("summary", {},
+        el("h3", {}, t("Statistics")),
+        lead ? el("span", { style: `color:${lead.color}` }, t("Dominant", { name: lead.name })) : null),
+      zones.map(({ zone, shares, contested, free }) => {
+        const named = shares.map((s) => ({ ...s, faction: view.factions.find((f) => f.id === s.faction) }));
+        return el("div", { "data-stats": zone.id },
+          el("p", { class: "cm-dominant" }, `${zone.name}: ${t("Dominant", { name: named[0].faction?.name ?? "—" })}`),
+          named.slice(0, 6).map((s) => bar(s.faction?.name ?? "—", s.share, s.faction?.color ?? "#888888")),
+          contested > 0.005 ? bar(t("Contested"), contested, "#ffffff", { "data-contested": "true" }) : null,
+          free > 0.005 ? bar(t("Unheld"), free, "#555566", { "data-unheld": "true" }) : null);
+      }),
+      attributes.map(({ attribute, average, lowest, highest }) =>
+        el("p", { class: "cm-across", "data-across": attribute.id },
+          el("b", {}, attribute.name),
+          el("span", {}, t("Across", { average, lowest, highest })))));
+  }
+
   return {
     atlas(view) {
       return el("div", {},
@@ -145,6 +177,7 @@ export function createPages(context) {
           : null,
         values,
         facts(entry),
+        target.type === "limit" ? statistics(target, view) : null,
         description(target, view, false),
         linkSections(entry.links, context),
         section(t("PlacesHere"), inside.map((p) => toItem(p))),

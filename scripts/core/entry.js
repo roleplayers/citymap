@@ -36,7 +36,13 @@ export function normalizeEntry(flags = {}) {
 /** What makes a place a seed of influence, or null. */
 export const normalizeInfluence = (value) =>
   value?.layer && value?.faction
-    ? { layer: String(value.layer), faction: String(value.faction), radius: Number(value.radius) > 0 ? Number(value.radius) : null }
+    ? {
+        layer: String(value.layer),
+        faction: String(value.faction),
+        radius: Number(value.radius) > 0 ? Number(value.radius) : null,
+        // The limit type the pin's influence is kept inside, or none.
+        clip: typeof value.clip === "string" && value.clip ? value.clip : null,
+      }
     : null;
 
 /** The parts of an entry one user may see. */

@@ -5,10 +5,11 @@
  * level to the strongest: limits, influence, routes, places, player pins.
  */
 
+import { centre, rasterize } from "./geometry/grid.js";
 import { reach as seedReach } from "./geometry/influence.js";
 import { closest, crosses, sample } from "./geometry/line.js";
-import { areaContains } from "./geometry/shapes.js";
-import { limitsAt } from "./places.js";
+import { areaBounds, areaContains } from "./geometry/shapes.js";
+import { keptWithin, limitsAt } from "./places.js";
 
 export const VALUE_MODES = ["inherit", "set", "adjust"];
 /**
@@ -81,7 +82,12 @@ function level(attribute, below, contributions, sources) {
   const adjusting = live.filter((c) => c.set === null);
   let value = setting.length ? combine(rule, pick(setting, (c) => c.set + c.adjust)) : below;
   if (adjusting.length) value = (value ?? attribute.base ?? attribute.min) + combine(rule, pick(adjusting, (c) => c.adjust));
-  return value;
+  // An attribute that fades gives its value in full only at the source: away
+  // from it, what the nearest source changes shrinks with the distance.
+  const near = Math.max(...live.map((c) => c.weight));
+  if (!attribute.fade || near >= 1) return value;
+  const under = below ?? attribute.base ?? attribute.min;
+  return under + (value - under) * near;
 }
 
 const finish = (attribute, value, sources) =>
@@ -122,12 +128,13 @@ function routeCarriers(view, attribute) {
   });
 }
 
-// The routes speaking at a spot. A route's own spots always count it.
-function routesAt(view, routes, target) {
+// The routes speaking at a spot, which the limits in `held` hold. A route's own
+// spots always count it.
+function routesAt(view, routes, target, held) {
   return routes.flatMap(({ route, step, reach, radius, crossed }) => {
     const said = (weight) => [{ name: route.name, ...step, weight }];
     if (route.id === target.id) return said(1);
-    if (reach === "limit") return crossed.some((a) => areaContains(a.shapes, target.x, target.y)) ? said(1) : [];
+    if (reach === "limit") return crossed.some((a) => held.includes(a)) ? said(1) : [];
     if (reach !== "radius" || !view.scale) return [];
     const band = radius * view.scale.pixelsPerUnit;
     const d = closest(route.points, target.x, target.y).distance;
@@ -180,7 +187,12 @@ export function limitReadings(view, attribute) {
 function influenceAt(view, attribute, target) {
   const found = [];
   for (const zone of view.zones) {
-    const near = zone.seeds.map((seed) => {
+    // A pin kept inside a limit says nothing outside it, but on its own page.
+    const present = zone.seeds.filter((seed) => {
+      const bounds = seed.id === target.id ? null : keptWithin(view.walls, seed);
+      return !bounds || areaContains(bounds.shapes, target.x, target.y);
+    });
+    const near = present.map((seed) => {
       const d = Math.hypot(seed.x - target.x, seed.y - target.y);
       const r = seedReach(zone, seed.influence, view.scale);
       return { seed, d, r, self: seed.id === target.id };
@@ -210,16 +222,18 @@ function influenceAt(view, attribute, target) {
   return found;
 }
 
-// The value on one spot of the map, every level laid in order.
-function spotValue(view, attribute, target, routes, groups) {
+// The value on one spot of the map, every level laid in order. `held` are the
+// limits holding it, the smallest first; `homes` gives those a carrier covers.
+function spotValue(view, attribute, target, routes, groups, held = limitsAt(view.all.areas, target),
+  homes = (item) => homesOf(view.all.areas, item)) {
   const sources = [];
   let value = level(
     attribute, null,
-    limitsAt(view.all.areas, target).map((area) => contribution(area.name, area.values?.[attribute.id])),
+    held.map((area) => contribution(area.name, area.values?.[attribute.id])),
     sources,
   );
   value = level(attribute, value, influenceAt(view, attribute, target), sources);
-  value = level(attribute, value, routesAt(view, routes, target), sources);
+  value = level(attribute, value, routesAt(view, routes, target, held), sources);
   for (const group of groups) {
     const here = group.flatMap(({ item, id, value: own }) => {
       // Its own page always counts its own value.
@@ -227,10 +241,7 @@ function spotValue(view, attribute, target, routes, groups) {
       // A private pin stays out of the Gamemaster's map until asked in.
       if (item.silent) return [];
       const reach = own.reach ?? attribute.reach;
-      if (reach === "limit") {
-        const covered = homesOf(view.all.areas, item).some((a) => areaContains(a.shapes, target.x, target.y));
-        return covered ? [contribution(item.name, own)] : [];
-      }
+      if (reach === "limit") return homes(item).some((a) => held.includes(a)) ? [contribution(item.name, own)] : [];
       if (reach !== "radius" || !view.scale) return [];
       const radius = (own.radius ?? attribute.radius) * view.scale.pixelsPerUnit;
       const d = Math.hypot(item.x - target.x, item.y - target.y);
@@ -239,6 +250,38 @@ function spotValue(view, attribute, target, routes, groups) {
     value = level(attribute, value, here, sources);
   }
   return finish(attribute, value, sources);
+}
+
+/**
+ * The value of an attribute on every cell of a grid.
+ *
+ * @param {Uint8Array} [mask] - Only these cells are read
+ * @returns {Float32Array} NaN where nothing gives a value
+ */
+export function valueGrid(view, attribute, grid, mask = null) {
+  const groups = carriers(view, attribute);
+  const routes = routeCarriers(view, attribute);
+  // Smallest first, as limitsAt orders them.
+  const area = (shapes) => {
+    const box = areaBounds(shapes);
+    return box ? box.width * box.height : 0;
+  };
+  const layers = [...view.all.areas]
+    .sort((a, b) => area(a.shapes) - area(b.shapes))
+    .map((limit) => ({ limit, cells: rasterize(grid, limit.shapes) }));
+  const known = new Map();
+  const homes = (item) => {
+    if (!known.has(item)) known.set(item, homesOf(view.all.areas, item));
+    return known.get(item);
+  };
+  const values = new Float32Array(grid.size).fill(NaN);
+  for (let i = 0; i < grid.size; i += 1) {
+    if (mask && !mask[i]) continue;
+    const held = layers.filter((l) => l.cells[i]).map((l) => l.limit);
+    const found = spotValue(view, attribute, { ...centre(grid, i), id: "" }, routes, groups, held, homes);
+    if (found) values[i] = found.value;
+  }
+  return values;
 }
 
 /** How many spots stand for a route when it is read. */

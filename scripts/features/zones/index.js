@@ -5,14 +5,35 @@
  */
 
 import { restricted } from "../../core/audience.js";
-import { cells, contested, reach } from "../../core/geometry/influence.js";
+import { makeGrid } from "../../core/geometry/grid.js";
+import { cells, contested, intersection, reach } from "../../core/geometry/influence.js";
+import { outline } from "../../core/geometry/shapes.js";
+import { keptWithin } from "../../core/places.js";
 import { fromGrid } from "../../core/scale.js";
+import { seedsOn, shade, spread } from "../../core/strength.js";
 import { searchByName } from "../../core/view.js";
 import { drawMeasure, drawSeed, drawTerritory } from "./draw.js";
 import { createForms } from "./forms.js";
 import { zonesLegend } from "./legend.js";
 
 const REACH = 13; // screen pixels
+// How finely a shaded zone is computed. Voronoi weighs every pin on every cell,
+// so it takes fewer.
+const SHADE_CELLS = { voronoi: 18000, other: 30000 };
+
+const rgb = (color) => [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16));
+
+// The ground of a polygon that lies in an area. The polygon given is convex; the
+// area need not be. Holes are not cut out of these flat shapes.
+function inside(area, polygon) {
+  return area.shapes.filter((s) => !s.hole).flatMap((shape) => {
+    const points = outline(shape);
+    if (!points) return [];
+    const corners = Array.from({ length: points.length / 2 }, (_, i) => ({ x: points[2 * i], y: points[2 * i + 1], edge: null }));
+    const shared = intersection(corners, polygon);
+    return shared.length ? [shared] : [];
+  });
+}
 
 export function zonesFeature({ t, store, shell, camera, surface, commands, documents, apply, sceneGrid }) {
   let hover = null;
@@ -23,6 +44,7 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
   const cache = new Map(); // zone id -> computed territory
   const shared = new Map(); // what pairs of circles share
   let painted = null; // what the territory layer shows
+  let shades = []; // zone ids with a shading layer on the surface
 
   const faction = (id) => store.view.factions.find((f) => f.id === id);
   const colorOf = (id) => faction(id)?.color ?? "#888888";
@@ -30,21 +52,51 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
   const zonesOn = () => (store.view?.zones ?? []).filter((z) => z.on);
   const spot = (seed) => (moving?.id === seed.id ? { ...seed, x: moving.x, y: moving.y } : seed);
 
+  /** The shading of a zone, one colour a cell. */
+  function shading(zone, moved, bounds) {
+    const grid = makeGrid(bounds, SHADE_CELLS[zone.mode] ?? SHADE_CELLS.other);
+    const found = spread(grid, zone, seedsOn(store.view, zone, grid, moved));
+    const rgba = shade(grid, zone, found, (id) => (shown(id) ? rgb(colorOf(id)) : null));
+    return { grid, rgba };
+  }
+
+  /** The flat shapes of a zone, cut to the limits its pins are kept inside. */
+  function shapes(zone, moved, seeds, bounds) {
+    const walls = moved.map((seed) => keptWithin(store.view.walls, seed));
+    const cut = (area, polygon) => (area ? inside(area, polygon) : [polygon]);
+    const found = cells(seeds, zone.mode, bounds);
+    const overlap = zone.mode !== "voronoi" && zone.overlap === "contested" ? contested(seeds, shared) : [];
+    return {
+      cells: found.map((cell, i) => (cell.length ? cut(walls[i], cell) : [])),
+      contested: overlap.flatMap(({ polygon, a, b }) =>
+        cut(walls[a], polygon).flatMap((part) => cut(walls[b], part)).map((part) => ({ polygon: part, a, b }))),
+    };
+  }
+
   /** The territory of a zone, computed again only when what shapes it changed. */
   function territory(zone) {
-    const seeds = zone.seeds.map(spot).map((s) => ({
+    const moved = zone.seeds.map(spot);
+    const seeds = moved.map((s) => ({
       id: s.id, x: s.x, y: s.y, faction: s.influence.faction,
       radius: reach(zone, s.influence, store.view.scale),
     }));
     const bounds = camera.sceneBox();
-    const key = JSON.stringify([zone.mode, zone.overlap, bounds, seeds]);
+    const walls = moved.map((s) => {
+      const area = keptWithin(store.view.walls, s);
+      return area ? [area.id, area.shapes] : null;
+    });
+    const colors = zone.shading === "gradient"
+      ? [store.view.factions.map((f) => f.color), store.view.filters.factions]
+      : null;
+    const key = JSON.stringify([zone.mode, zone.overlap, zone.shading, bounds, seeds, walls, colors]);
     const known = cache.get(zone.id);
     if (known?.key === key) return known;
     const made = {
       key,
       seeds,
-      cells: cells(seeds, zone.mode, bounds),
-      contested: zone.mode !== "voronoi" && zone.overlap === "contested" ? contested(seeds, shared) : [],
+      ...(zone.shading === "gradient"
+        ? { image: shading(zone, moved, bounds) }
+        : shapes(zone, moved, seeds, bounds)),
     };
     cache.set(zone.id, made);
     return made;
@@ -68,7 +120,13 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
     if (key === painted) return;
     painted = key;
     const g = surface.graphics("zones", 2);
-    for (const found of zones) drawTerritory(g, surface, found, colorOf, shown, !!view.heat);
+    for (const id of shades) surface.raster(`zone-shade-${id}`, 3, null);
+    shades = [];
+    for (const found of zones.filter((z) => z.image)) {
+      shades.push(found.zone.id);
+      surface.raster(`zone-shade-${found.zone.id}`, 3, found.image, found.zone.opacity * (view.heat ? 0.55 : 1));
+    }
+    for (const found of zones.filter((z) => !z.image)) drawTerritory(g, surface, found, colorOf, shown, !!view.heat);
   }
 
   function draw(view) {
@@ -155,6 +213,7 @@ export function zonesFeature({ t, store, shell, camera, surface, commands, docum
     },
     closed() {
       hover = selected = moving = placing = measure = painted = null;
+      shades = [];
       cache.clear();
       shared.clear();
     },

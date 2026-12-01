@@ -8,13 +8,14 @@ import { PERMISSIONS, includes, normalizePermissions } from "./audience.js";
 import { sharedWith } from "./mine.js";
 
 export const emptyFilters = () => ({
-  hidden: [], opacity: {}, heat: null, places: true, mine: true, factions: [], privatePins: false, hiddenTypes: [],
+  hidden: [], opacity: {}, heat: null, shaded: false, places: true, mine: true, factions: [], privatePins: false,
+  hiddenTypes: [],
 });
 
 /** Stands, among the hidden types, for the places that have none. */
 export const UNTYPED = "";
 
-export const DEFAULTS = { mode: "both", overlap: "contested" };
+export const DEFAULTS = { mode: "both", overlap: "contested", shading: "gradient" };
 
 const allowed = (item, user) => includes(item.visible, user);
 
@@ -92,7 +93,8 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
       ...zone,
       mode: zone.mode ?? defaults.mode,
       overlap: zone.overlap ?? defaults.overlap,
-      own: { mode: zone.mode, overlap: zone.overlap },
+      shading: zone.shading ?? defaults.shading,
+      own: { mode: zone.mode, overlap: zone.overlap, shading: zone.shading },
       on: !hidden.has(zone.id),
       opacity: filters.opacity?.[zone.id] ?? 1,
       seeds: places.filter((p) => p.influence?.layer === zone.id),
@@ -129,6 +131,8 @@ export function buildView(snapshot, user, filters = emptyFilters()) {
     pins: filters.mine === false ? [] : shared.pins,
     waypoints: shared.waypoints,
     all: { areas: known, routes: knownRoutes, places, pins: shared.pins },
+    // What bounds influence: every limit, so that all users get the same shapes.
+    walls: snapshot.areas,
     filters,
   };
   if (view.heat) {

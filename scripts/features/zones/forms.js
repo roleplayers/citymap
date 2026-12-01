@@ -34,6 +34,7 @@ export function createForms({ t, store, shell, commands, documents }) {
           { name: "name", label: t("Name"), value: zone?.name ?? "", required: true, maxLength: 60 },
           { name: "mode", label: t("Mode"), value: zone?.own.mode ?? "", options: choice("Modes", MODES) },
           { name: "radius", label: units ? `${t("Radius")} (${units})` : t("Radius"), type: "number", value: zone?.radius ?? 100, min: 0.01, step: "any" },
+          { name: "shading", label: t("Shading"), value: zone?.own.shading ?? "", options: choice("Shadings", ["gradient", "flat"]) },
           { name: "radiusPerPin", label: t("RadiusPerPin"), type: "checkbox", value: zone?.radiusPerPin ?? true },
           { name: "overlap", label: t("Overlap"), value: zone?.own.overlap ?? "", options: choice("Overlaps", ["contested", "owner"]) },
           { name: "visible", label: t("VisibleTo"), type: "audience", value: zone?.visible ?? "gm", players: store.view.players },

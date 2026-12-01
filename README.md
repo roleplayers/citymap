@@ -91,11 +91,21 @@ Each zone has a **mode**:
 | Voronoi          | The whole map goes to the nearest pin; no scale needed                 |
 | Radius + Voronoi | Borders between neighbours, cut at each pin's radius. A stronger pin pushes the border and can swallow a weak one |
 
-With a radius, **contested ground** (where two factions both reach) is hatched in
-both colours, or left as colours only. The module settings give the default mode
-and overlap; a zone may set its own. A new zone is the Gamemaster's until shared,
+A zone's **shading** is one of two:
+
+| Shading           | Look                                                                    |
+| ----------------- | ----------------------------------------------------------------------- |
+| Gradient          | Strongest at the pin and thinning to its reach; overlapping colours run into one another |
+| Flat with borders | Even colour with borders; contested ground is hatched                    |
+
+With a radius, **contested ground** (where two factions both reach) shows both
+factions, or the holder only. The module settings give the default mode, overlap
+and shading; a zone may set its own. A new zone is the Gamemaster's until shared,
 and a hidden pin does not shape what players see. Every player can switch zones
 and factions on and off.
+
+**Keep inside**, on a pin's page, stops its influence at the border of the limit
+of the chosen type that holds the pin. Flat shapes ignore the holes of a limit.
 
 ## Attributes
 
@@ -129,8 +139,15 @@ An attribute defines, and a place or player pin may change:
   sum, the highest or the lowest. A nearer pin weighs more.
 
 A heatmap colours each limit with its own value and with what covers the whole of
-it. Values that cover only part of a limit show on the pages inside them, not
-yet on the map. A player's pin changes values only for those who see the pin.
+it. **Shaded**, under the attribute in the legend, shows instead how the value
+varies from spot to spot, with what covers only part of a limit. An attribute
+that **fades with distance** gives what a pin, a place or a route changes in full
+at the source only, less and less towards the edge of its reach.
+
+A limit's page has **Statistics**: for each zone, who dominates, the share of
+each faction, and the ground contested or held by none; for each attribute, its
+average and its lowest and highest across the limit. They count only what the
+reader may see. A player's pin changes values only for those who see the pin.
 
 ## Pages
 

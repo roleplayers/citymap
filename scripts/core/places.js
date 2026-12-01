@@ -12,6 +12,13 @@ export function limitsAt(areas, { x, y }) {
     .map(({ area }) => area);
 }
 
+/**
+ * The limit an influence pin is kept inside: the smallest one of the chosen type
+ * that holds it. Null for a pin that is free, or stands outside every one.
+ */
+export const keptWithin = (areas, seed) =>
+  seed.influence?.clip ? limitsAt(areas ?? [], seed).find((a) => a.layer === seed.influence.clip) ?? null : null;
+
 export const limitsCrossed = (areas, route) => areas.filter((area) => crosses(area.shapes, route.points));
 
 export const routesThrough = (area, routes) => routes.filter((route) => crosses(area.shapes, route.points));

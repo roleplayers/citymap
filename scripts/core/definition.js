@@ -43,6 +43,7 @@ const normalizeZone = (layer) => ({
   // Null follows the module's setting.
   mode: MODES.includes(layer.mode) ? layer.mode : null,
   overlap: ["owner", "contested"].includes(layer.overlap) ? layer.overlap : null,
+  shading: ["flat", "gradient"].includes(layer.shading) ? layer.shading : null,
   radius: Number(layer.radius) > 0 ? Number(layer.radius) : 100,
   radiusPerPin: layer.radiusPerPin !== false,
   // A new zone is the Gamemaster's until shared.
@@ -105,6 +106,8 @@ function normalizeAttribute(attribute) {
     reach: REACHES.includes(attribute.reach) ? attribute.reach : "page",
     radius: Number(attribute.radius) > 0 ? Number(attribute.radius) : 100,
     combine: COMBINES.includes(attribute.combine) ? attribute.combine : "average",
+    // Whether what a source changes shrinks with the distance from it.
+    fade: attribute.fade === true,
     // An attribute is the Gamemaster's until shared.
     visible: normalizeAudience(attribute.visible, "gm"),
   };

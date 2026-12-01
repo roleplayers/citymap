@@ -103,6 +103,11 @@ export function entryEditor(item, { t, view, shell, commands, documents, newId }
           ? field(t("Faction"), select(seed.faction, view.factions.map((f) => [f.id, f.name]),
               (faction) => update({ influence: { ...seed, faction } }), { name: "faction" }))
           : null,
+        // Influence may be kept inside the limit of one type that holds the pin.
+        seed
+          ? field(t("KeepInside"), select(seed.clip ?? "", [["", t("NotKept")], ...view.layers.map((l) => [l.id, l.name])],
+              (clip) => update({ influence: { ...seed, clip: clip || null } }), { name: "clip" }))
+          : null,
         seed && zone?.radiusPerPin
           ? field(view.scale ? `${t("Radius")} (${view.scale.units})` : t("Radius"), el("input", {
               type: "number", step: "any", min: 0, name: "radius", value: seed.radius ?? "", placeholder: String(zone.radius),

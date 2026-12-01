@@ -39,6 +39,15 @@ export function registerSettings() {
     choices: { contested: "CITYMAP.Overlaps.contested", owner: "CITYMAP.Overlaps.owner" },
     default: "contested",
   });
+  game.settings.register(ID, "influenceShading", {
+    name: "CITYMAP.Settings.Shading",
+    hint: "CITYMAP.Settings.ShadingHint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: { gradient: "CITYMAP.Shadings.gradient", flat: "CITYMAP.Shadings.flat" },
+    default: "gradient",
+  });
   game.settings.register(ID, "autoOpen", {
     name: "CITYMAP.Settings.AutoOpen",
     hint: "CITYMAP.Settings.AutoOpenHint",
@@ -68,4 +77,5 @@ export const travelDefault = () => game.settings.get(ID, "travelDefault");
 export const influenceDefaults = () => ({
   mode: game.settings.get(ID, "influenceMode"),
   overlap: game.settings.get(ID, "influenceOverlap"),
+  shading: game.settings.get(ID, "influenceShading"),
 });
